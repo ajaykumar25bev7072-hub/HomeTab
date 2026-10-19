@@ -1,0 +1,23 @@
+export default function Background({ image = '', gradient = DEFAULT_GRADIENT }) {
+  const hasImage = typeof image === 'string' && image.trim().length > 0
+
+  const style = hasImage
+    ? {
+        backgroundImage: `url("${image.trim()}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }
+    : { backgroundImage: gradient }
+
+  return (
+    <div
+      aria-hidden="true"
+      style={style}
+      className="absolute inset-0 z-0 bg-gray-950 transition-[background-image] duration-500 ease-out"
+    >
+      {/* Soft vignette keeps text readable on bright wallpapers without any blur. */}
+      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/0 to-black/45" />
+    </div>
+  )
+}
