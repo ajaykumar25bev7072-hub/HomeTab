@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # React + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
@@ -18,4 +18,6 @@ If you are developing a production application, we recommend using TypeScript wi
 =======
 # HomeTab
 A extension to make Browser homescreen minimal , functional and Customizable
->>>>>>> 33da9d777acc009217300a17ebdd2fb81a699dec
+# First Commit 
+Basic UI + Clock + Wallpaper + Settings 
+
