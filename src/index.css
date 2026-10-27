@@ -1,18 +1,79 @@
+/* 1. Font Import (Must be first) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+/* 2. Tailwind Core */
 @import "tailwindcss";
 
-/* HomeTab base: full-height dark canvas, no scrollbars on the new tab page. */
-html,
-body,
-#root {
+:root {
+  --accent-primary: #6366f1;
+  --accent-hover: #4f46e5;
+  --glass-opacity: 0.1;
+  /* Keep surfaces dark enough for white text contrast over bright wallpapers. */
+  --glass-bg: rgba(3, 7, 18, calc(0.98 - var(--glass-opacity) * 0.25));
+}
+
+.theme-indigo {
+  --accent-primary: #6366f1;
+  --accent-hover: #4f46e5;
+}
+
+.theme-emerald {
+  --accent-primary: #10b981;
+  --accent-hover: #059669;
+}
+
+.theme-rose {
+  --accent-primary: #f43f5e;
+  --accent-hover: #e11d48;
+}
+
+.theme-amber {
+  --accent-primary: #f59e0b;
+  --accent-hover: #d97706;
+}
+
+.theme-sky {
+  --accent-primary: #0ea5e9;
+  --accent-hover: #0284c7;
+}
+
+/* 3. Global Base Styles */
+html, body, #root {
   height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
-  overflow: hidden;
-  background-color: #030712;
+  /* Material/Modern Typography */
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  
+  /* Performance & Feel */
+  background-color: #030712; /* Deep dark blue/black base */
   color: #ffffff;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden; /* Prevent scrollbars on New Tab page */
+  scroll-behavior: smooth;
+  
+  /* Rendering Optimization */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* 4. Custom Utilities (Soft-Material Design System) */
+@layer utilities {
+  /* The core "Floating Island" card style */
+  .material-card {
+    @apply backdrop-blur-md border border-white/20 shadow-2xl rounded-3xl;
+    background-color: var(--glass-bg);
+  }
+
+  /* Accent color helper for active states */
+  .active-accent {
+    @apply text-indigo-400 border-indigo-400;
+  }
+  
+  /* Subtle hover lift for interactive elements */
+  .hover-lift {
+    @apply transition-transform duration-200 ease-out hover:-translate-y-1;
+  }
 }

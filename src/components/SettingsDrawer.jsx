@@ -1,14 +1,21 @@
 import { useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Clock as ClockIcon, Image as ImageIcon, X } from 'lucide-react'
+import { Check, Clock as ClockIcon, Image as ImageIcon, LayoutGrid, Palette, X } from 'lucide-react'
 import { BACKGROUND_PRESETS } from '../constants/background.js'
 
-const GLASS = 'bg-white/5 border border-white/10 rounded-2xl shadow-2xl'
+const GLASS = 'bg-[var(--glass-bg)] border border-white/10 rounded-2xl shadow-2xl'
+const ACCENT_COLORS = [
+  { id: 'indigo', label: 'Indigo', color: '#6366f1' },
+  { id: 'emerald', label: 'Emerald', color: '#10b981' },
+  { id: 'rose', label: 'Rose', color: '#f43f5e' },
+  { id: 'amber', label: 'Amber', color: '#f59e0b' },
+  { id: 'sky', label: 'Sky', color: '#0ea5e9' },
+]
 
 function Section({ icon: Icon, title, description, children }) {
   return (
     <section className="mb-5">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2 border-l-2 border-[var(--accent-primary)] pl-2">
         <Icon className="h-4 w-4 text-white/60" strokeWidth={1.5} />
         <h2 className="text-sm font-light uppercase tracking-[0.2em] text-white/60">{title}</h2>
       </div>
@@ -17,6 +24,38 @@ function Section({ icon: Icon, title, description, children }) {
 
       {description && <p className="mt-2 px-1 text-xs font-light text-white/40">{description}</p>}
     </section>
+  )
+}
+
+/**
+ * One labeled setting row with a toggle switch on the right.
+ */
+function ToggleRow({ title, caption, label, checked, onChange }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <p className="text-sm font-light">{title}</p>
+        <p className="mt-0.5 text-xs font-light text-white/40">{caption}</p>
+      </div>
+
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onChange}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-white/10 transition-colors duration-200 ${
+          checked ? 'bg-[var(--accent-primary)]' : 'bg-white/10'
+        }`}
+      >
+        <motion.span
+          initial={false}
+          animate={{ x: checked ? 26 : 2 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+          className="block h-4 w-4 rounded-full bg-white shadow-lg"
+        />
+      </button>
+    </div>
   )
 }
 
@@ -31,18 +70,45 @@ function Section({ icon: Icon, title, description, children }) {
  * @param {(value: string) => void} props.onBackgroundGradientChange
  * @param {'12h' | '24h'} props.format
  * @param {(value: '12h' | '24h') => void} props.onFormatChange
+ * @param {'digital' | 'analog'} props.clockStyle
+ * @param {(value: 'digital' | 'analog') => void} props.onClockStyleChange
+ * @param {boolean} props.showShortcuts
+ * @param {(value: boolean) => void} props.onShowShortcutsChange
+ * @param {boolean} props.showAiDock
+ * @param {(value: boolean) => void} props.onShowAiDockChange
+ * @param {'indigo' | 'emerald' | 'rose' | 'amber' | 'sky'} props.accentColor
+ * @param {(value: string) => void} props.onAccentColorChange
+ * @param {number} props.glassOpacity
+ * @param {(value: number) => void} props.onGlassOpacityChange
+ * @param {boolean} props.showTodos
+ * @param {(value: boolean) => void} props.onShowTodosChange
+ * @param {(open: boolean) => void} props.onOpenChange
  */
 export default function SettingsDrawer({
   isOpen,
   onClose,
+  onOpenChange,
   backgroundImage,
   onBackgroundImageChange,
   backgroundGradient,
   onBackgroundGradientChange,
   format = '24h',
   onFormatChange,
+  clockStyle = 'digital',
+  onClockStyleChange,
+  showShortcuts = true,
+  onShowShortcutsChange,
+  showAiDock = true,
+  onShowAiDockChange,
+  accentColor = 'indigo',
+  onAccentColorChange,
+  glassOpacity = 0.1,
+  onGlassOpacityChange,
+  showTodos = false,
+  onShowTodosChange,
 }) {
   const is24Hour = format === '24h'
+  const isAnalog = clockStyle === 'analog'
   const hasImage = typeof backgroundImage === 'string' && backgroundImage.trim().length > 0
 
   // Close on Escape for keyboard users.
@@ -64,7 +130,10 @@ export default function SettingsDrawer({
         initial={false}
         animate={{ opacity: isOpen ? 1 : 0 }}
         transition={{ duration: 0.3 }}
-        onClick={onClose}
+        onClick={() => {
+          onClose?.()
+          onOpenChange?.(false)
+        }}
         className={`fixed inset-0 z-40 bg-black/40 ${isOpen ? '' : 'pointer-events-none'}`}
       />
 
@@ -78,7 +147,10 @@ export default function SettingsDrawer({
       >
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            onClose?.()
+            onOpenChange?.(false)
+          }}
           aria-label="Close settings"
           className="absolute right-4 top-4 rounded-2xl p-2 text-white/70 hover:text-white hover:bg-white/10 transition-colors duration-200"
         >
@@ -155,32 +227,112 @@ export default function SettingsDrawer({
         </Section>
 
         <Section icon={ClockIcon} title="Clock" description="Choose how the time is displayed.">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-light">24-hour format</p>
-              <p className="mt-0.5 text-xs font-light text-white/40">
-                Currently showing {is24Hour ? '24h' : '12h'}
-              </p>
-            </div>
+          {/* Clock style — analog or digital */}
+          <ToggleRow
+            title="Analog style"
+            caption={`Currently showing ${isAnalog ? 'analog' : 'digital'}`}
+            label="Toggle analog clock style"
+            checked={isAnalog}
+            onChange={() => onClockStyleChange?.(isAnalog ? 'digital' : 'analog')}
+          />
 
-            <button
-              type="button"
-              role="switch"
-              aria-checked={is24Hour}
-              aria-label="Toggle 24-hour format"
-              onClick={() => onFormatChange?.(is24Hour ? '12h' : '24h')}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-white/10 transition-colors duration-200 ${
-                is24Hour ? 'bg-indigo-500/70' : 'bg-white/10'
-              }`}
-            >
-              <motion.span
-                initial={false}
-                animate={{ x: is24Hour ? 26 : 2 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                className="block h-4 w-4 rounded-full bg-white shadow-lg"
-              />
-            </button>
+          <div className="my-4 border-t border-white/10" />
+
+          {/* Time format — 12h or 24h */}
+          <ToggleRow
+            title="24-hour format"
+            caption={`Currently showing ${is24Hour ? '24h' : '12h'}`}
+            label="Toggle 24-hour format"
+            checked={is24Hour}
+            onChange={() => onFormatChange?.(is24Hour ? '12h' : '24h')}
+          />
+        </Section>
+
+        <Section
+          icon={Palette}
+          title="Appearance"
+          description="Choose your accent and adjust glass transparency."
+        >
+          <div>
+            <p className="text-sm font-light">Accent Color</p>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              {ACCENT_COLORS.map((accent) => {
+                const selected = accentColor === accent.id
+
+                return (
+                  <button
+                    key={accent.id}
+                    type="button"
+                    aria-label={`${accent.label} accent`}
+                    aria-pressed={selected}
+                    title={accent.label}
+                    onClick={() => onAccentColorChange?.(accent.id)}
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] ${
+                      selected ? 'border-[var(--accent-primary)]' : 'border-white/20'
+                    }`}
+                    style={{ backgroundColor: accent.color }}
+                  >
+                    {selected && <Check className="h-4 w-4 text-white drop-shadow" strokeWidth={3} />}
+                  </button>
+                )
+              })}
+            </div>
           </div>
+
+          <div className="my-5 border-t border-white/10" />
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
+              <label htmlFor="glass-opacity" className="text-sm font-light">Transparency</label>
+              <span className="text-xs font-light text-white/50">{Math.round(glassOpacity * 100)}%</span>
+            </div>
+            <input
+              id="glass-opacity"
+              type="range"
+              min="0.05"
+              max="0.3"
+              step="0.05"
+              value={glassOpacity}
+              onChange={(event) => onGlassOpacityChange?.(Number(event.target.value))}
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+            />
+          </div>
+        </Section>
+
+        <Section
+          icon={LayoutGrid}
+          title="Widgets"
+          description="Show or hide the widgets on your new tab."
+        >
+          {/* Shortcuts grid visibility */}
+          <ToggleRow
+            title="Show Shortcuts"
+            caption={showShortcuts ? 'Shortcuts are visible' : 'Shortcuts are hidden'}
+            label="Toggle shortcuts widget"
+            checked={showShortcuts}
+            onChange={() => onShowShortcutsChange?.(!showShortcuts)}
+          />
+
+          <div className="my-4 border-t border-white/10" />
+
+          <ToggleRow
+            title="Show To-Do"
+            caption={showTodos ? 'To-Do widget is visible' : 'To-Do widget is hidden'}
+            label="Toggle To-Do widget"
+            checked={showTodos}
+            onChange={() => onShowTodosChange?.(!showTodos)}
+          />
+
+          <div className="my-4 border-t border-white/10" />
+
+          {/* AI dock visibility */}
+          <ToggleRow
+            title="Show AI Dock"
+            caption={showAiDock ? 'AI dock is visible' : 'AI dock is hidden'}
+            label="Toggle AI dock widget"
+            checked={showAiDock}
+            onChange={() => onShowAiDockChange?.(!showAiDock)}
+          />
         </Section>
       </motion.aside>
     </>
