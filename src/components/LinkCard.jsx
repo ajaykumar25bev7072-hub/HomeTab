@@ -34,15 +34,17 @@ function getFallbackColor(title) {
 }
 
 /**
- * One link tile used by every widget: faux-glass rounded square, circular icon
- * (favicon with letter fallback) and the title underneath. Opens in a new tab.
+ * One link tile used by every widget: a round app icon with the title centered
+ * below it (Android home screen layout). Opens in a new tab.
  *
  * @param {object} props
  * @param {string} props.title
  * @param {string} props.url - should already be sanitized by the parent, but is re-verified here
- * @param {'grid' | 'dock'} [props.variant] - 'dock' renders a more compact tile
+ * @param {'grid' | 'dock' | 'fab'} [props.variant] - 'dock' renders a compact tile,
+ *   'fab' renders only a small circle for the AI speed dial
+ * @param {number} [props.glassOpacity] - 0 to 100 percent; 0 is clear, 100 is solid white
  */
-export default function LinkCard({ title, url, variant = 'grid' }) {
+export default function LinkCard({ title, url, variant = 'grid', glassOpacity = 10 }) {
   const [iconFailed, setIconFailed] = useState(false)
 
   const safeUrl = sanitizeLinkUrl(url)
@@ -54,8 +56,51 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
   const showFavicon = host !== '' && !iconFailed
 
   const isDock = variant === 'dock'
-  const iconSize = isDock ? 'h-9 w-9' : 'h-12 w-12'
+  const isFab = variant === 'fab'
+  const iconSize = isDock ? 'h-9 w-9' : isFab ? 'h-6 w-6' : 'h-12 w-12'
   const textSize = isDock ? 'text-[10px]' : 'text-xs'
+
+  // Inline style so the transparency slider always reaches the surface.
+  const glassStyle = {
+    backgroundColor: `rgba(255, 255, 255, ${(Number(glassOpacity) || 0) / 100})`,
+    backdropFilter: 'blur(12px)',
+    WebkitBackdropFilter: 'blur(12px)',
+  }
+
+  if (isFab) {
+    return (
+      <a
+        href={safeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={trimmedTitle}
+        title={trimmedTitle}
+        style={glassStyle}
+        className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-white shadow-lg shadow-black/20 transition-colors duration-200 hover:border-[var(--accent-primary)]/60 hover:bg-[color-mix(in_srgb,var(--accent-primary)_12%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50"
+      >
+        <span
+          className={`flex items-center justify-center overflow-hidden rounded-full ${iconSize} ${
+            showFavicon ? 'bg-white/10' : getFallbackColor(trimmedTitle)
+          }`}
+        >
+          {showFavicon ? (
+            <img
+              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+              alt=""
+              width="64"
+              height="64"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setIconFailed(true)}
+              className="h-full w-full rounded-full object-cover"
+            />
+          ) : (
+            <span className="text-[10px] font-light">{fallbackLetter}</span>
+          )}
+        </span>
+      </a>
+    )
+  }
 
   return (
     <a
@@ -63,32 +108,59 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={trimmedTitle}
-      className={`group relative flex flex-col items-center gap-2 rounded-3xl border border-white/10 bg-[var(--glass-bg)] text-white backdrop-blur-sm transition-all duration-300 ease-out hover:scale-[1.02] hover:bg-[color-mix(in_srgb,var(--accent-primary)_8%,transparent)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50 ${
-        isDock ? 'w-16 p-2' : 'w-20 p-3'
+      style={isDock ? undefined : glassStyle}
+      className={`group relative flex flex-col items-center gap-2 rounded-3xl border border-white/10 text-white transition-all duration-300 ease-out hover:scale-[1.02] hover:bg-[color-mix(in_srgb,var(--accent-primary)_8%,transparent)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50 ${
+        isDock ? 'w-16 bg-[var(--glass-bg)] p-2 backdrop-blur-sm' : 'w-20 p-3'
       }`}
     >
+      {isDock ? (
+        <span
+          className={`flex items-center justify-center overflow-hidden rounded-full transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--accent-primary)] ${iconSize} ${
+            showFavicon ? 'bg-white/10' : getFallbackColor(trimmedTitle)
+          }`}
+        >
+          {showFavicon ? (
+            <img
+              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+              alt=""
+              width="64"
+              height="64"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setIconFailed(true)}
+              className="h-full w-full rounded-full object-cover"
+            />
+          ) : (
+            <span className={`font-light ${textSize}`}>{fallbackLetter}</span>
+          )}
+        </span>
+      ) : (
+        // Android home screen icon: a perfect circle with a centered favicon.
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent-primary)_15%,transparent)] transition-colors duration-200 group-hover:bg-[color-mix(in_srgb,var(--accent-primary)_24%,transparent)]">
+          {showFavicon ? (
+            <img
+              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+              alt=""
+              width="64"
+              height="64"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setIconFailed(true)}
+              className="h-7 w-7 rounded-full object-contain"
+            />
+          ) : (
+            <span className="text-sm font-medium text-[var(--accent-primary)]">
+              {fallbackLetter}
+            </span>
+          )}
+        </span>
+      )}
+
       <span
-        className={`flex items-center justify-center overflow-hidden rounded-full transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--accent-primary)] ${iconSize} ${
-          showFavicon ? 'bg-white/10' : getFallbackColor(trimmedTitle)
+        className={`max-w-full truncate text-center font-normal text-white/80 ${
+          isDock ? textSize : 'text-xs'
         }`}
       >
-        {showFavicon ? (
-                   <img
-            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-            alt=""
-            width="64"
-            height="64"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setIconFailed(true)}
-            className="h-full w-full object-cover rounded-lg"
-          />
-        ) : (
-          <span className={`font-light ${textSize}`}>{fallbackLetter}</span>
-        )}
-      </span>
-
-      <span className={`max-w-full truncate font-light text-white/70 ${textSize}`}>
         {trimmedTitle}
       </span>
     </a>

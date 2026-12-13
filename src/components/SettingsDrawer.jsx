@@ -1,28 +1,56 @@
-import { useEffect } from 'react'
-import { motion } from 'framer-motion'
-import { Check, Clock as ClockIcon, Image as ImageIcon, LayoutGrid, Palette, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useCallback } from 'react'
+import { useDropzone } from 'react-dropzone'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Clock as ClockIcon,
+  Image as ImageIcon,
+  LayoutGrid,
+  Link2,
+  Moon,
+  Palette,
+  Pencil,
+  Plus,
+  Sparkles,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react'
+import LinkModal from './LinkModal.jsx'
 import { BACKGROUND_PRESETS } from '../constants/background.js'
+import { DEFAULT_AI_TOOLS, DEFAULT_SHORTCUTS } from '../constants/links.js'
+import { useLocalStorage } from '../hooks/useLocalStorage.js'
+import { resizeImageToBlob } from '../utils/imageProcessor.js'
+import { deleteWallpaper, saveWallpaper } from '../utils/wallpaperDB.js'
 
-const GLASS = 'bg-[var(--glass-bg)] border border-white/10 rounded-2xl shadow-2xl'
-const ACCENT_COLORS = [
-  { id: 'indigo', label: 'Indigo', color: '#6366f1' },
-  { id: 'emerald', label: 'Emerald', color: '#10b981' },
-  { id: 'rose', label: 'Rose', color: '#f43f5e' },
-  { id: 'amber', label: 'Amber', color: '#f59e0b' },
-  { id: 'sky', label: 'Sky', color: '#0ea5e9' },
-]
+const CARD =
+  'rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_55%,transparent)] shadow-2xl'
+const DIVIDER = 'my-4 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]'
+const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
+
+/** Keeps the color input valid even if an older, non-hex value is stored. */
+function toSafeHex(value) {
+  return typeof value === 'string' && HEX_PATTERN.test(value) ? value.toLowerCase() : '#6366f1'
+}
 
 function Section({ icon: Icon, title, description, children }) {
   return (
     <section className="mb-5">
-      <div className="mb-3 flex items-center gap-2 border-l-2 border-[var(--accent-primary)] pl-2">
-        <Icon className="h-4 w-4 text-white/60" strokeWidth={1.5} />
-        <h2 className="text-sm font-light uppercase tracking-[0.2em] text-white/60">{title}</h2>
+      <div className="mb-2 flex items-center gap-2">
+        <Icon className="h-4 w-4 text-[var(--md-on-surface-variant)]" strokeWidth={1.5} />
+        <h2 className="text-xs font-medium uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+          {title}
+        </h2>
       </div>
 
-      <div className={`${GLASS} p-6`}>{children}</div>
+      <div className={`${CARD} p-6`}>{children}</div>
 
-      {description && <p className="mt-2 px-1 text-xs font-light text-white/40">{description}</p>}
+      {description && (
+        <p className="mt-2 px-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
+          {description}
+        </p>
+      )}
     </section>
   )
 }
@@ -32,10 +60,10 @@ function Section({ icon: Icon, title, description, children }) {
  */
 function ToggleRow({ title, caption, label, checked, onChange }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex items-center justify-between gap-4 py-3">
       <div>
-        <p className="text-sm font-light">{title}</p>
-        <p className="mt-0.5 text-xs font-light text-white/40">{caption}</p>
+        <p className="text-sm font-normal text-[var(--md-on-surface)]">{title}</p>
+        <p className="mt-0.5 text-xs font-normal text-[var(--md-on-surface-variant)]">{caption}</p>
       </div>
 
       <button
@@ -44,8 +72,8 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
         aria-checked={checked}
         aria-label={label}
         onClick={onChange}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-white/10 transition-colors duration-200 ${
-          checked ? 'bg-[var(--accent-primary)]' : 'bg-white/10'
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
+          checked ? 'bg-[var(--md-primary)]' : 'bg-[var(--md-surface-container-high)]'
         }`}
       >
         <motion.span
@@ -60,10 +88,123 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
 }
 
 /**
+ * Animated sun/moon switch for the light and dark theme.
+ * The track cross-fades, the knob slides, and the icon rotates and scales.
+ */
+function ThemeToggle({ isLight, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={isLight}
+      aria-label="Toggle light or dark theme"
+      title={isLight ? 'Light mode' : 'Dark mode'}
+      onClick={() => onChange?.(isLight ? 'dark' : 'light')}
+      className="relative inline-flex h-8 w-16 shrink-0 items-center rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] p-1 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/60"
+    >
+      <span
+        aria-hidden="true"
+        className={`absolute inset-0 rounded-full transition-colors duration-300 ${
+          isLight ? 'bg-[var(--md-primary-container)]' : 'bg-[var(--md-surface-container-high)]'
+        }`}
+      />
+
+      <motion.span
+        className="relative flex h-6 w-6 items-center justify-center rounded-full bg-[var(--md-surface)] shadow-lg shadow-black/30"
+        initial={false}
+        animate={{ x: isLight ? 32 : 0 }}
+        transition={{ type: 'spring', stiffness: 450, damping: 30 }}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={isLight ? 'sun' : 'moon'}
+            initial={{ rotate: -90, scale: 0.4, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ rotate: 90, scale: 0.4, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="flex items-center justify-center"
+          >
+            {isLight ? (
+              <Sun className="h-3.5 w-3.5 text-[var(--md-on-primary-container)]" strokeWidth={2} />
+            ) : (
+              <Moon className="h-3.5 w-3.5 text-[var(--md-primary)]" strokeWidth={2} />
+            )}
+          </motion.span>
+        </AnimatePresence>
+      </motion.span>
+    </button>
+  )
+}
+
+/**
+ * Editable list of saved links: one row per item with edit and delete buttons,
+ * and an add button that opens the Material You link modal.
+ */
+function LinkList({ items, emptyText, addLabel, onAdd, onEdit, onRemove }) {
+  const list = Array.isArray(items) ? items : []
+
+  return (
+    <div>
+      {list.length > 0 ? (
+        <ul className="space-y-1">
+          {list.map((item, index) => (
+            <li
+              key={`${item?.url ?? 'item'}-${index}`}
+              className="flex items-center justify-between gap-2 rounded-full px-2 py-2 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_6%,transparent)]"
+            >
+              <div className="min-w-0 flex-1 px-2">
+                <p className="truncate text-sm font-normal text-[var(--md-on-surface)]">
+                  {typeof item?.title === 'string' && item.title.trim() ? item.title : 'Untitled'}
+                </p>
+                <p className="truncate text-xs font-normal text-[var(--md-on-surface-variant)]">
+                  {item?.url ?? ''}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onEdit(index)}
+                aria-label={`Edit ${item?.title ?? 'item'}`}
+                title="Edit"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] hover:text-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+              >
+                <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onRemove(index)}
+                aria-label={`Delete ${item?.title ?? 'item'}`}
+                title="Delete"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-rose-500/20 hover:text-rose-400 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+              >
+                <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="py-2 text-sm font-normal text-[var(--md-on-surface-variant)]">{emptyText}</p>
+      )}
+
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--md-primary-container)] px-4 py-3 text-sm font-medium text-[var(--md-on-primary-container)] transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+      >
+        <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+        {addLabel}
+      </button>
+    </div>
+  )
+}
+
+/**
  * Slide-out settings panel.
  * @param {object} props
  * @param {boolean} props.isOpen
  * @param {() => void} props.onClose
+ * @param {() => void} [props.onWallpaperChange] - called after upload or removal
  * @param {string} props.backgroundImage
  * @param {(value: string) => void} props.onBackgroundImageChange
  * @param {string} props.backgroundGradient
@@ -72,22 +213,29 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
  * @param {(value: '12h' | '24h') => void} props.onFormatChange
  * @param {'digital' | 'analog'} props.clockStyle
  * @param {(value: 'digital' | 'analog') => void} props.onClockStyleChange
+ * @param {boolean} props.showSeconds
+ * @param {(value: boolean) => void} props.onShowSecondsChange
  * @param {boolean} props.showShortcuts
  * @param {(value: boolean) => void} props.onShowShortcutsChange
  * @param {boolean} props.showAiDock
  * @param {(value: boolean) => void} props.onShowAiDockChange
- * @param {'indigo' | 'emerald' | 'rose' | 'amber' | 'sky'} props.accentColor
+ * @param {string} props.accentColor - hex value such as '#6366f1'
  * @param {(value: string) => void} props.onAccentColorChange
- * @param {number} props.glassOpacity
+ * @param {number} props.glassOpacity - 0 to 100 percent
  * @param {(value: number) => void} props.onGlassOpacityChange
  * @param {boolean} props.showTodos
  * @param {(value: boolean) => void} props.onShowTodosChange
+ * @param {boolean} props.showBookmarks
+ * @param {(value: boolean) => void} props.onShowBookmarksChange
+ * @param {'dark' | 'light'} props.themeMode
+ * @param {(value: 'dark' | 'light') => void} props.onThemeModeChange
  * @param {(open: boolean) => void} props.onOpenChange
  */
 export default function SettingsDrawer({
   isOpen,
   onClose,
   onOpenChange,
+  onWallpaperChange,
   backgroundImage,
   onBackgroundImageChange,
   backgroundGradient,
@@ -96,32 +244,148 @@ export default function SettingsDrawer({
   onFormatChange,
   clockStyle = 'digital',
   onClockStyleChange,
+  showSeconds = false,
+  onShowSecondsChange,
   showShortcuts = true,
   onShowShortcutsChange,
   showAiDock = true,
   onShowAiDockChange,
-  accentColor = 'indigo',
+  accentColor = '#6366f1',
   onAccentColorChange,
-  glassOpacity = 0.1,
+  glassOpacity = 10,
   onGlassOpacityChange,
   showTodos = false,
   onShowTodosChange,
+  showBookmarks = true,
+  onShowBookmarksChange,
+  themeMode = 'dark',
+  onThemeModeChange,
 }) {
   const is24Hour = format === '24h'
   const isAnalog = clockStyle === 'analog'
+  const isLightTheme = themeMode === 'light'
   const hasImage = typeof backgroundImage === 'string' && backgroundImage.trim().length > 0
+  const safeAccentColor = toSafeHex(accentColor)
+  const safeGlassPercent = Math.round(Math.min(100, Math.max(0, Number(glassOpacity) || 0)))
 
-  // Close on Escape for keyboard users.
+  // Same keys as the grid and the dock, so edits show up on the page at once.
+  const [shortcuts, setShortcuts] = useLocalStorage('shortcuts', DEFAULT_SHORTCUTS)
+  const [aiTools, setAiTools] = useLocalStorage('aiTools', DEFAULT_AI_TOOLS)
+
+  const [isUploading, setIsUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+
+  // The link modal is shared by the Shortcuts and AI Tools lists.
+  // `index` null means "add a new item".
+  const [linkEditor, setLinkEditor] = useState(null)
+
+  // Close on Escape for keyboard users. The link modal handles its own key.
   useEffect(() => {
     if (!isOpen) return undefined
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose?.()
+      if (event.key === 'Escape' && !linkEditor) onClose?.()
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, linkEditor])
+
+  const handleDrop = useCallback(
+    async (acceptedFiles) => {
+      const file = acceptedFiles?.[0]
+      if (!file) return
+
+      setIsUploading(true)
+      setUploadError('')
+
+      try {
+        const blob = await resizeImageToBlob(file)
+        if (!blob) {
+          setUploadError('That image could not be read. Try another file.')
+          return
+        }
+
+        const saved = await saveWallpaper(blob)
+        if (!saved) {
+          setUploadError('The image could not be saved in this browser.')
+          return
+        }
+
+        // The stored wallpaper wins over a typed URL.
+        onBackgroundImageChange?.('')
+        onWallpaperChange?.()
+      } catch {
+        setUploadError('The image could not be saved in this browser.')
+      } finally {
+        setIsUploading(false)
+      }
+    },
+    [onBackgroundImageChange, onWallpaperChange],
+  )
+
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    accept: { 'image/*': [] },
+    multiple: false,
+    noClick: true,
+    noKeyboard: true,
+    onDrop: handleDrop,
+  })
+
+  const handleRemoveWallpaper = async () => {
+    try {
+      await deleteWallpaper()
+    } catch {
+      // Removal errors are ignored; the UI still returns to the fallback.
+    }
+
+    onBackgroundImageChange?.('')
+    onWallpaperChange?.()
+  }
+
+  const openAddLink = (list) => setLinkEditor({ list, index: null, title: '', url: '' })
+
+  const openEditLink = (list, index, item) =>
+    setLinkEditor({
+      list,
+      index,
+      title: typeof item?.title === 'string' ? item.title : '',
+      url: typeof item?.url === 'string' ? item.url : '',
+    })
+
+  const closeLinkEditor = () => setLinkEditor(null)
+
+  // Save writes either a new row or the edited row, then closes the modal.
+  const saveLink = (title, url) => {
+    if (!linkEditor) return
+
+    const updater = (current) => {
+      const list = Array.isArray(current) ? current : []
+      if (linkEditor.index === null) return [...list, { title, url }]
+
+      return list.map((item, index) => (index === linkEditor.index ? { title, url } : item))
+    }
+
+    if (linkEditor.list === 'shortcuts') setShortcuts(updater)
+    if (linkEditor.list === 'aiTools') setAiTools(updater)
+
+    setLinkEditor(null)
+  }
+
+  const removeShortcut = (index) => {
+    setShortcuts((current) =>
+      (Array.isArray(current) ? current : []).filter((_, itemIndex) => itemIndex !== index),
+    )
+  }
+
+  const removeAiTool = (index) => {
+    setAiTools((current) =>
+      (Array.isArray(current) ? current : []).filter((_, itemIndex) => itemIndex !== index),
+    )
+  }
+
+  const safeShortcuts = Array.isArray(shortcuts) ? shortcuts : []
+  const safeAiTools = Array.isArray(aiTools) ? aiTools : []
 
   return (
     <>
@@ -143,7 +407,7 @@ export default function SettingsDrawer({
         transition={{ type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.4 }}
         aria-hidden={!isOpen}
         aria-label="Settings"
-        className="w-80 h-full bg-gray-900/95 border-l border-white/10 fixed right-0 top-0 z-50 overflow-y-auto p-6 text-white font-light"
+        className="fixed right-0 top-0 z-50 h-full w-80 overflow-y-auto border-l border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_96%,transparent)] p-6 font-light text-[var(--md-on-surface)] backdrop-blur-xl"
       >
         <button
           type="button"
@@ -152,14 +416,14 @@ export default function SettingsDrawer({
             onOpenChange?.(false)
           }}
           aria-label="Close settings"
-          className="absolute right-4 top-4 rounded-2xl p-2 text-white/70 hover:text-white hover:bg-white/10 transition-colors duration-200"
+          className="absolute right-4 top-4 rounded-full p-2 text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] hover:text-[var(--md-on-surface)]"
         >
           <X className="h-5 w-5" strokeWidth={1.5} />
         </button>
 
         <header className="mb-8 pr-12">
-          <h1 className="text-xl font-light tracking-tight">Settings</h1>
-          <p className="mt-1 text-xs font-light text-white/40">
+          <h1 className="text-xl font-normal tracking-tight text-[var(--md-on-surface)]">Settings</h1>
+          <p className="mt-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
             Saved to this browser automatically.
           </p>
         </header>
@@ -167,9 +431,54 @@ export default function SettingsDrawer({
         <Section
           icon={ImageIcon}
           title="Background"
-          description="Paste any direct image URL. Leave it empty to use a preset color."
+          description="Upload an image, paste a direct URL, or use a preset color."
         >
-          <label htmlFor="hometab-bg-url" className="text-xs font-light text-white/60">
+          <div
+            {...getRootProps()}
+            onClick={() => open()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') open()
+            }}
+            role="button"
+            tabIndex={0}
+            aria-label="Upload a wallpaper"
+            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[28px] border-2 border-dashed p-6 text-center transition-colors duration-200 ${
+              isDragActive
+                ? 'border-[var(--md-primary)] bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)]'
+                : 'border-[color-mix(in_srgb,var(--md-on-surface)_20%,transparent)] hover:border-[var(--md-primary)]'
+            }`}
+          >
+            <input {...getInputProps()} />
+            <Upload
+              className="h-5 w-5 text-[var(--md-on-surface-variant)]"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <p className="text-sm font-normal text-[var(--md-on-surface)]">
+              {isUploading ? 'Saving image…' : isDragActive ? 'Drop the image here' : 'Drop an image here'}
+            </p>
+            <p className="text-xs font-normal text-[var(--md-on-surface-variant)]">
+              or click to choose a file (max 1920×1080)
+            </p>
+          </div>
+
+          {uploadError && <p className="mt-2 text-xs font-normal text-rose-400">{uploadError}</p>}
+
+          <button
+            type="button"
+            onClick={handleRemoveWallpaper}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-medium text-[var(--md-primary)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+          >
+            <Trash2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            Remove Wallpaper
+          </button>
+
+          <div className={DIVIDER} />
+
+          <label
+            htmlFor="hometab-bg-url"
+            className="text-xs font-normal text-[var(--md-on-surface-variant)]"
+          >
             Image URL
           </label>
           <input
@@ -181,20 +490,20 @@ export default function SettingsDrawer({
             value={backgroundImage}
             placeholder="https://images.unsplash.com/photo-..."
             onChange={(event) => onBackgroundImageChange?.(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm font-light text-white placeholder:text-white/30 focus:border-white/30 focus:outline-none transition-colors duration-200"
+            className="mt-2 w-full rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[var(--md-surface-container-high)] px-4 py-2 text-sm font-normal text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)] transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           />
 
           {hasImage && (
             <button
               type="button"
               onClick={() => onBackgroundImageChange?.('')}
-              className="mt-2 w-full rounded-xl border border-white/10 px-3 py-2 text-xs font-light text-white/70 hover:text-white hover:bg-white/10 transition-colors duration-200"
+              className="mt-2 w-full rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] px-3 py-2 text-xs font-normal text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] hover:text-[var(--md-on-surface)]"
             >
-              Remove image
+              Remove image URL
             </button>
           )}
 
-          <p className="mt-5 text-xs font-light text-white/60">Preset colors</p>
+          <p className="mt-5 text-xs font-normal text-[var(--md-on-surface-variant)]">Preset colors</p>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {BACKGROUND_PRESETS.map((preset) => {
               const isActive = !hasImage && backgroundGradient === preset.gradient
@@ -209,15 +518,17 @@ export default function SettingsDrawer({
                     onBackgroundGradientChange?.(preset.gradient)
                     onBackgroundImageChange?.('')
                   }}
-                  className={`group flex flex-col items-center gap-2 rounded-xl border p-2 hover:bg-white/10 transition-colors duration-200 ${
-                    isActive ? 'border-white/30' : 'border-white/10'
+                  className={`group flex flex-col items-center gap-2 rounded-[20px] border p-2 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] ${
+                    isActive
+                      ? 'border-[var(--md-primary)]'
+                      : 'border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]'
                   }`}
                 >
                   <span
-                    className="h-8 w-full rounded-lg border border-white/10"
+                    className="h-8 w-full rounded-lg border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
                     style={{ backgroundColor: preset.color }}
                   />
-                  <span className="text-[10px] font-light text-white/60 group-hover:text-white/80">
+                  <span className="text-[10px] font-normal text-[var(--md-on-surface-variant)]">
                     {preset.label}
                   </span>
                 </button>
@@ -226,8 +537,11 @@ export default function SettingsDrawer({
           </div>
         </Section>
 
-        <Section icon={ClockIcon} title="Clock" description="Choose how the time is displayed.">
-          {/* Clock style — analog or digital */}
+        <Section
+          icon={ClockIcon}
+          title="Clock"
+          description="Choose how the time is displayed."
+        >
           <ToggleRow
             title="Analog style"
             caption={`Currently showing ${isAnalog ? 'analog' : 'digital'}`}
@@ -236,9 +550,8 @@ export default function SettingsDrawer({
             onChange={() => onClockStyleChange?.(isAnalog ? 'digital' : 'analog')}
           />
 
-          <div className="my-4 border-t border-white/10" />
+          <div className={DIVIDER} />
 
-          {/* Time format — 12h or 24h */}
           <ToggleRow
             title="24-hour format"
             caption={`Currently showing ${is24Hour ? '24h' : '12h'}`}
@@ -246,56 +559,80 @@ export default function SettingsDrawer({
             checked={is24Hour}
             onChange={() => onFormatChange?.(is24Hour ? '12h' : '24h')}
           />
+
+          <div className={DIVIDER} />
+
+          <ToggleRow
+            title="Show Seconds"
+            caption={showSeconds ? 'Seconds pill is visible' : 'Seconds pill is hidden'}
+            label="Toggle seconds display"
+            checked={showSeconds}
+            onChange={() => onShowSecondsChange?.(!showSeconds)}
+          />
         </Section>
 
         <Section
           icon={Palette}
           title="Appearance"
-          description="Choose your accent and adjust glass transparency."
+          description="Pick any accent color. Glass surfaces follow your transparency setting."
         >
-          <div>
-            <p className="text-sm font-light">Accent Color</p>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              {ACCENT_COLORS.map((accent) => {
-                const selected = accentColor === accent.id
+          <div className="flex items-center justify-between gap-4 py-3">
+            <div>
+              <p className="text-sm font-normal text-[var(--md-on-surface)]">Theme</p>
+              <p className="mt-0.5 text-xs font-normal text-[var(--md-on-surface-variant)]">
+                {isLightTheme ? 'Light mode is on' : 'Dark mode is on'}
+              </p>
+            </div>
 
-                return (
-                  <button
-                    key={accent.id}
-                    type="button"
-                    aria-label={`${accent.label} accent`}
-                    aria-pressed={selected}
-                    title={accent.label}
-                    onClick={() => onAccentColorChange?.(accent.id)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] ${
-                      selected ? 'border-[var(--accent-primary)]' : 'border-white/20'
-                    }`}
-                    style={{ backgroundColor: accent.color }}
-                  >
-                    {selected && <Check className="h-4 w-4 text-white drop-shadow" strokeWidth={3} />}
-                  </button>
-                )
-              })}
+            <ThemeToggle isLight={isLightTheme} onChange={onThemeModeChange} />
+          </div>
+
+          <div className="my-5 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]" />
+
+          <div>
+            <p className="text-sm font-normal text-[var(--md-on-surface)]">Accent Color</p>
+            <div className="mt-3 flex items-center gap-3">
+              <input
+                id="hometab-accent-color"
+                type="color"
+                value={safeAccentColor}
+                aria-label="Accent color"
+                onChange={(event) => onAccentColorChange?.(event.target.value)}
+                className="h-10 w-10 shrink-0 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)] [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
+              />
+              <label
+                htmlFor="hometab-accent-color"
+                className="font-mono text-xs uppercase tracking-wider text-[var(--md-on-surface-variant)]"
+              >
+                {safeAccentColor}
+              </label>
             </div>
           </div>
 
-          <div className="my-5 border-t border-white/10" />
+          <div className="my-5 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]" />
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="glass-opacity" className="text-sm font-light">Transparency</label>
-              <span className="text-xs font-light text-white/50">{Math.round(glassOpacity * 100)}%</span>
+              <label htmlFor="glass-opacity" className="text-sm font-normal text-[var(--md-on-surface)]">
+                Transparency
+              </label>
+              <span className="text-xs font-normal text-[var(--md-on-surface-variant)]">
+                {safeGlassPercent}%
+              </span>
             </div>
             <input
               id="glass-opacity"
               type="range"
-              min="0.05"
-              max="0.3"
-              step="0.05"
-              value={glassOpacity}
+              min="0"
+              max="100"
+              step="1"
+              value={safeGlassPercent}
               onChange={(event) => onGlassOpacityChange?.(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+              className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[var(--md-surface-container-high)] accent-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
             />
+            <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">
+              0% is fully clear, 100% is solid white.
+            </p>
           </div>
         </Section>
 
@@ -304,7 +641,6 @@ export default function SettingsDrawer({
           title="Widgets"
           description="Show or hide the widgets on your new tab."
         >
-          {/* Shortcuts grid visibility */}
           <ToggleRow
             title="Show Shortcuts"
             caption={showShortcuts ? 'Shortcuts are visible' : 'Shortcuts are hidden'}
@@ -313,7 +649,7 @@ export default function SettingsDrawer({
             onChange={() => onShowShortcutsChange?.(!showShortcuts)}
           />
 
-          <div className="my-4 border-t border-white/10" />
+          <div className={DIVIDER} />
 
           <ToggleRow
             title="Show To-Do"
@@ -323,18 +659,61 @@ export default function SettingsDrawer({
             onChange={() => onShowTodosChange?.(!showTodos)}
           />
 
-          <div className="my-4 border-t border-white/10" />
+          <div className={DIVIDER} />
 
-          {/* AI dock visibility */}
           <ToggleRow
-            title="Show AI Dock"
-            caption={showAiDock ? 'AI dock is visible' : 'AI dock is hidden'}
-            label="Toggle AI dock widget"
+            title="Show Bookmarks"
+            caption={showBookmarks ? 'Bookmarks button is visible' : 'Bookmarks button is hidden'}
+            label="Toggle bookmarks widget"
+            checked={showBookmarks}
+            onChange={() => onShowBookmarksChange?.(!showBookmarks)}
+          />
+
+          <div className={DIVIDER} />
+
+          <ToggleRow
+            title="Show AI FAB"
+            caption={showAiDock ? 'AI speed dial is visible' : 'AI speed dial is hidden'}
+            label="Toggle AI floating action button"
             checked={showAiDock}
             onChange={() => onShowAiDockChange?.(!showAiDock)}
           />
         </Section>
+
+        <Section
+          icon={Link2}
+          title="Shortcuts"
+          description="Add, edit or remove the links shown on your new tab."
+        >
+          <LinkList
+            items={safeShortcuts}
+            emptyText="No shortcuts yet."
+            addLabel="Add Shortcut"
+            onAdd={() => openAddLink('shortcuts')}
+            onEdit={(index) => openEditLink('shortcuts', index, safeShortcuts[index])}
+            onRemove={removeShortcut}
+          />
+        </Section>
+
+        <Section icon={Sparkles} title="AI Tools" description="The speed dial shows the first five valid links.">
+          <LinkList
+            items={safeAiTools}
+            emptyText="No AI tools yet."
+            addLabel="Add AI Tool"
+            onAdd={() => openAddLink('aiTools')}
+            onEdit={(index) => openEditLink('aiTools', index, safeAiTools[index])}
+            onRemove={removeAiTool}
+          />
+        </Section>
       </motion.aside>
+
+      <LinkModal
+        isOpen={Boolean(linkEditor)}
+        initialTitle={linkEditor?.title ?? ''}
+        initialUrl={linkEditor?.url ?? ''}
+        onSave={saveLink}
+        onCancel={closeLinkEditor}
+      />
     </>
   )
 }

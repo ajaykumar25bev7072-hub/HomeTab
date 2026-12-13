@@ -1,77 +1,143 @@
 /* 1. Font Import (Must be first) */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300;400;500;700&display=swap');
 
 /* 2. Tailwind Core */
 @import "tailwindcss";
 
+/* 3. Theme tokens — dark is the default. */
 :root {
+  color-scheme: dark;
+
   --accent-primary: #6366f1;
   --accent-hover: #4f46e5;
   --glass-opacity: 0.1;
   /* Keep surfaces dark enough for white text contrast over bright wallpapers. */
   --glass-bg: rgba(3, 7, 18, calc(0.98 - var(--glass-opacity) * 0.25));
+
+  /* Material 3 shape tokens */
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+
+  /* Material 3 colour tokens */
+  --md-surface: #111411;
+  --md-surface-container: #1d211d;
+  --md-surface-container-high: #282c28;
+  --md-on-surface: #e1e3df;
+  --md-on-surface-variant: #c1c9be;
+
+  --md-primary: var(--accent-primary);
+  --md-on-primary: #ffffff;
+  --md-primary-container: #235024;
+  --md-on-primary-container: #bcf0b4;
+
+  --glass-rgb: 255, 255, 255;
+
+  --text-primary: #f2f4f0;
+  --text-secondary: #c1c9be;
 }
 
-.theme-indigo {
-  --accent-primary: #6366f1;
-  --accent-hover: #4f46e5;
+[data-theme="light"] {
+  color-scheme: light;
+
+  --md-surface: #fdf8f4;
+  --md-surface-container: #f3ece7;
+  --md-surface-container-high: #e8e0db;
+  --md-on-surface: #1d1b1a;
+  --md-on-surface-variant: #4e4642;
+
+  /* Darken the picked accent so it stays readable on a light surface. */
+  --md-primary: color-mix(in srgb, var(--accent-primary) 72%, black);
+  --md-on-primary: #ffffff;
+  --md-primary-container: #c8e6c9;
+  --md-on-primary-container: #0a390f;
+
+  --glass-rgb: 255, 255, 255;
+
+  --text-primary: #1d1b1a;
+  --text-secondary: #4e4642;
 }
 
-.theme-emerald {
-  --accent-primary: #10b981;
-  --accent-hover: #059669;
-}
-
-.theme-rose {
-  --accent-primary: #f43f5e;
-  --accent-hover: #e11d48;
-}
-
-.theme-amber {
-  --accent-primary: #f59e0b;
-  --accent-hover: #d97706;
-}
-
-.theme-sky {
-  --accent-primary: #0ea5e9;
-  --accent-hover: #0284c7;
-}
-
-/* 3. Global Base Styles */
+/* 4. Global Base Styles */
 html, body, #root {
   height: 100%;
   margin: 0;
   padding: 0;
 }
 
+#root {
+  animation: fadeIn 0.4s ease-out both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 body {
-  /* Material/Modern Typography */
-  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  
+  /* Material Typography */
+  font-family: 'Google Sans Flex', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
   /* Performance & Feel */
-  background-color: #030712; /* Deep dark blue/black base */
-  color: #ffffff;
+  background-color: var(--md-surface);
+  color: var(--text-primary);
+  transition: background 0.3s, color 0.3s;
   overflow: hidden; /* Prevent scrollbars on New Tab page */
   scroll-behavior: smooth;
-  
+
   /* Rendering Optimization */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 4. Custom Utilities (Soft-Material Design System) */
+/* Tactile press feedback for every button and link. */
+button,
+a {
+  transition: transform 0.1s ease;
+}
+
+button:active,
+a:active {
+  transform: scale(0.97);
+}
+
+/*
+ * Light mode keeps the glass white, so the white text of the widgets must flip
+ * to the dark on-surface tokens. Only the centred column is remapped: the
+ * settings drawer stays on its own dark panel in both themes.
+ */
+[data-theme="light"] main .text-white {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] main .text-white\/80,
+[data-theme="light"] main .text-white\/70,
+[data-theme="light"] main .text-white\/60 {
+  color: var(--text-secondary);
+}
+
+/* 5. Custom Utilities (Soft-Material Design System) */
 @layer utilities {
   /* The core "Floating Island" card style */
   .material-card {
-    @apply backdrop-blur-md border border-white/20 shadow-2xl rounded-3xl;
+    @apply backdrop-blur-md border border-white/20 shadow-2xl;
+    border-radius: var(--md-sys-shape-corner-extra-large);
     background-color: var(--glass-bg);
   }
 
   /* Accent color helper for active states */
   .active-accent {
-    @apply text-indigo-400 border-indigo-400;
+    color: var(--accent-primary);
+    border-color: var(--accent-primary);
   }
-  
+
   /* Subtle hover lift for interactive elements */
   .hover-lift {
     @apply transition-transform duration-200 ease-out hover:-translate-y-1;
