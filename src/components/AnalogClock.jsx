@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 /**
  * AnalogClock — pure SVG, no libraries.
  *
- * Styling matches the faux-glass look used across HomeTab:
- * bg-white/5 border border-white/10 rounded-2xl p-6
+ * Styling follows the Material You surface tokens, so the face stays readable in
+ * both themes: a tonal surface container, ticks in on-surface-variant, and bold
+ * hands in the primary colour.
  *
  * The hands sweep smoothly (no ticking, no layout shift): angles are derived
  * from a requestAnimationFrame loop that recomputes fractions of a second, so
@@ -12,7 +13,8 @@ import { useEffect, useState } from 'react'
  * drawn inside a fixed 200×200 viewBox, so re-renders never change the layout.
  */
 
-const GLASS = 'bg-white/5 border border-white/10 rounded-2xl p-6'
+const FACE =
+  'bg-[color-mix(in_srgb,var(--md-surface-container)_90%,transparent)] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] rounded-[28px] p-6'
 
 // Bearings of the hand lines, drawn pointing at 12 from the (100, 100) center.
 const HOUR_HAND = { x1: 100, y1: 112, x2: 100, y2: 62 }
@@ -64,7 +66,7 @@ export default function AnalogClock() {
   }, [])
 
   return (
-    <div className={`${GLASS} flex items-center justify-center shadow-2xl select-none`}>
+    <div className={`${FACE} flex items-center justify-center shadow-2xl select-none`}>
       <svg
         viewBox="0 0 200 200"
         className="w-44 sm:w-48 drop-shadow-lg"
@@ -72,8 +74,14 @@ export default function AnalogClock() {
         focusable="false"
       >
         {/* Face */}
-        <circle cx="100" cy="100" r="90" className="fill-white/5" />
-        <circle cx="100" cy="100" r="90" className="fill-none stroke-white/10" strokeWidth="1.5" />
+        <circle cx="100" cy="100" r="90" className="fill-[var(--md-surface-container)]" />
+        <circle
+          cx="100"
+          cy="100"
+          r="90"
+          className="fill-none stroke-[var(--md-on-surface-variant)] opacity-25"
+          strokeWidth="1.5"
+        />
 
         {/* Minute + hour tick marks */}
         {MINUTE_TICKS.map((angle) => (
@@ -84,7 +92,7 @@ export default function AnalogClock() {
             x2="100"
             y2="23"
             transform={`rotate(${angle} 100 100)`}
-            className="stroke-white/20"
+            className="stroke-[var(--md-on-surface-variant)] opacity-50"
             strokeWidth="2"
             strokeLinecap="round"
           />
@@ -97,7 +105,7 @@ export default function AnalogClock() {
             x2="100"
             y2="27"
             transform={`rotate(${angle} 100 100)`}
-            className="stroke-white/40"
+            className="stroke-[var(--md-on-surface-variant)]"
             strokeWidth="3"
             strokeLinecap="round"
           />
@@ -112,7 +120,7 @@ export default function AnalogClock() {
             textAnchor="middle"
             dominantBaseline="central"
             fontSize="13"
-            className="fill-white/40 font-light"
+            className="fill-[var(--md-on-surface-variant)] font-medium"
           >
             {label}
           </text>
@@ -122,30 +130,30 @@ export default function AnalogClock() {
         <line
           {...HOUR_HAND}
           transform={`rotate(${angles.hour} 100 100)`}
-          className="stroke-white/90"
+          className="stroke-[var(--md-primary)]"
           strokeWidth="7"
           strokeLinecap="round"
         />
         <line
           {...MINUTE_HAND}
           transform={`rotate(${angles.minute} 100 100)`}
-          className="stroke-white/90"
+          className="stroke-[var(--md-primary)]"
           strokeWidth="5"
           strokeLinecap="round"
         />
 
-        {/* Second hand gets a soft indigo accent to stand apart */}
+        {/* Second hand stays thin so it stands apart from the two bold hands */}
         <line
           {...SECOND_HAND}
           transform={`rotate(${angles.second} 100 100)`}
-          className="stroke-indigo-400/90"
+          className="stroke-[var(--md-primary)] opacity-60"
           strokeWidth="2"
           strokeLinecap="round"
         />
 
         {/* Hub caps */}
-        <circle cx="100" cy="100" r="5" className="fill-indigo-400/90" />
-        <circle cx="100" cy="100" r="2" className="fill-white" />
+        <circle cx="100" cy="100" r="5" className="fill-[var(--md-primary)]" />
+        <circle cx="100" cy="100" r="2" className="fill-[var(--md-surface-container-high)]" />
       </svg>
     </div>
   )
