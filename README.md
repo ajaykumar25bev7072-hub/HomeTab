@@ -33,12 +33,11 @@ HomeTab replaces your default browser new tab page with a highly customizable, c
 
 > **Philosophy:** More premium than Momentum, 100% free, and completely private. No accounts, no tracking, no bloat.
 
-![HomeTab Preview](<img width="1919" height="967" alt="Screenshot 2026-12-12 220624" src="https://github.com/user-attachments/assets/fcd1e9e2-ddaa-44a8-8f0b-25c627e2ebd3" />
+!HomeTab Preview<img width="1919" height="967" alt="Screenshot 2026-12-12 220624" src="https://github.com/user-attachments/assets/fcd1e9e2-ddaa-44a8-8f0b-25c627e2ebd3" />
 
 <img width="1919" height="971" alt="image" src="https://github.com/user-attachments/assets/4277831a-1414-4883-9f59-883511b8b313" />
 <img width="1919" height="968" alt="image" src="https://github.com/user-attachments/assets/d837a1b3-424b-496b-8ac0-1ba0aa0eeac7" />
 
-) 
 
 ---
 
