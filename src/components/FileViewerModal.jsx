@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Check, Copy, FileText, X } from 'lucide-react'
+import { Check, Copy, FileText, Link2, X } from 'lucide-react'
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -19,6 +19,8 @@ const TEXT_EXTENSIONS = new Set([
   'xml',
   'log',
 ])
+
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'])
 
 function getExtension(fileName) {
   const lastDot = fileName.lastIndexOf('.')
@@ -52,13 +54,59 @@ function getCellText(value) {
   return value == null ? '' : String(value)
 }
 
-export default function FileViewerModal({ isOpen, onClose }) {
+/**
+ * Checks a typed link. Returns a viewer target for a PDF or image link,
+ * or an error message for anything else.
+ */
+function readRemoteLink(rawValue) {
+  const raw = rawValue.trim()
+  if (!raw) return { error: 'Paste a link first.' }
+
+  let parsedUrl
+  try {
+    parsedUrl = new URL(raw)
+  } catch {
+    return { error: 'This is not a valid link.' }
+  }
+
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    return { error: 'Only http and https links work.' }
+  }
+
+  const extension = getExtension(parsedUrl.pathname)
+  const isPdf = extension === 'pdf'
+  const isImage = IMAGE_EXTENSIONS.has(extension)
+  if (!isPdf && !isImage) return { error: 'This link is not a PDF or an image.' }
+
+  const rawName = parsedUrl.pathname.split('/').filter(Boolean).pop() || 'Linked file'
+  let name
+  try {
+    name = decodeURIComponent(rawName)
+  } catch {
+    name = rawName
+  }
+
+  return {
+    url: parsedUrl.href,
+    kind: isPdf ? 'pdf' : 'image',
+    file: {
+      name,
+      // A remote file has no local size, so the header shows the type only.
+      size: null,
+      type: isPdf ? 'application/pdf' : `image/${extension === 'jpg' ? 'jpeg' : extension}`,
+    },
+  }
+}
+
+export default function FileViewerModal({ isOpen, onClose, initialFile = null }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState({ kind: 'empty' })
   const [activeSheet, setActiveSheet] = useState('')
   const [slideIndex, setSlideIndex] = useState(0)
   const [copied, setCopied] = useState(false)
   const [objectUrl, setObjectUrl] = useState('')
+  const [urlInput, setUrlInput] = useState('')
+  const [urlError, setUrlError] = useState('')
   const docxContainerRef = useRef(null)
   const processingIdRef = useRef(0)
 
@@ -73,6 +121,7 @@ export default function FileViewerModal({ isOpen, onClose }) {
     setActiveSheet('')
     setSlideIndex(0)
     setCopied(false)
+    setUrlError('')
     setObjectUrl(URL.createObjectURL(nextFile))
 
     const isCurrentRequest = () => processingId === processingIdRef.current
@@ -201,6 +250,14 @@ export default function FileViewerModal({ isOpen, onClose }) {
     noKeyboard: false,
   })
 
+  // A file dropped on the page arrives here as a prop, so open it right away.
+  // The load waits one tick, so the modal paints its loading state first.
+  useEffect(() => {
+    if (!isOpen || !initialFile) return undefined
+    const timer = window.setTimeout(() => processFile(initialFile), 0)
+    return () => window.clearTimeout(timer)
+  }, [isOpen, initialFile, processFile])
+
   useEffect(() => {
     if (!objectUrl) return undefined
     return () => {
@@ -216,6 +273,8 @@ export default function FileViewerModal({ isOpen, onClose }) {
     setActiveSheet('')
     setSlideIndex(0)
     setCopied(false)
+    setUrlInput('')
+    setUrlError('')
     if (docxContainerRef.current) docxContainerRef.current.replaceChildren()
     onClose?.()
   }, [onClose])
@@ -229,6 +288,28 @@ export default function FileViewerModal({ isOpen, onClose }) {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, closeViewer])
+
+  const openRemoteLink = (event) => {
+    event.preventDefault()
+    const target = readRemoteLink(urlInput)
+    if (target.error) {
+      setUrlError(target.error)
+      return
+    }
+
+    processingIdRef.current += 1
+    setUrlError('')
+    setFile(target.file)
+    setActiveSheet('')
+    setSlideIndex(0)
+    setCopied(false)
+    // No copy is made: the browser loads the link itself.
+    setObjectUrl(target.url)
+    setPreview(
+      target.kind === 'pdf' ? { kind: 'pdf' } : { kind: 'media', mediaType: 'image' },
+    )
+    if (docxContainerRef.current) docxContainerRef.current.replaceChildren()
+  }
 
   const copyText = async () => {
     try {
@@ -252,6 +333,9 @@ export default function FileViewerModal({ isOpen, onClose }) {
     preview.kind === 'spreadsheet'
       ? preview.sheets.find((sheet) => sheet.name === activeSheet)
       : null
+  // A link click must never open the file picker from the dropzone behind it.
+  const stopDropzoneClick = (event) => event.stopPropagation()
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6"
@@ -273,7 +357,9 @@ export default function FileViewerModal({ isOpen, onClose }) {
             </h2>
             <p className="text-xs text-[var(--md-on-surface-variant)]">
               {file
-                ? `${formatFileSize(file.size)} · ${file.type || 'Unknown file type'}`
+                ? `${file.size == null ? 'Linked file' : formatFileSize(file.size)} · ${
+                    file.type || 'Unknown file type'
+                  }`
                 : 'Preview files locally in your browser'}
             </p>
           </div>
@@ -311,15 +397,61 @@ export default function FileViewerModal({ isOpen, onClose }) {
         {!file ? (
           <div
             {...getRootProps()}
-            className="m-5 flex min-h-0 flex-1 cursor-pointer flex-col items-center justify-center rounded-[24px] border-2 border-dashed border-[color-mix(in_srgb,var(--md-primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--md-primary-container)_28%,transparent)] px-6 text-center transition hover:bg-[color-mix(in_srgb,var(--md-primary-container)_42%,transparent)]"
+            className="m-5 flex min-h-0 flex-1 cursor-pointer flex-col items-center justify-center gap-4 overflow-y-auto rounded-[24px] border-2 border-dashed border-[color-mix(in_srgb,var(--md-primary)_45%,transparent)] bg-[color-mix(in_srgb,var(--md-primary-container)_28%,transparent)] px-6 py-8 text-center transition hover:bg-[color-mix(in_srgb,var(--md-primary-container)_42%,transparent)]"
           >
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
               <FileText className="h-8 w-8" aria-hidden="true" />
             </div>
-            <p className="text-lg font-medium">Drop a file to preview</p>
-            <p className="mt-1 text-sm text-[var(--md-on-surface-variant)]">
-              or click to browse · Files stay on your device
-            </p>
+            <div>
+              <p className="text-lg font-medium">Drop a file to preview</p>
+              <p className="mt-1 text-sm text-[var(--md-on-surface-variant)]">
+                or click to browse · Files stay on your device
+              </p>
+            </div>
+
+            <form
+              onSubmit={openRemoteLink}
+              onClick={stopDropzoneClick}
+              onMouseDown={stopDropzoneClick}
+              className="flex w-full max-w-xl flex-col items-center gap-2 sm:flex-row"
+            >
+              <label htmlFor="file-viewer-url" className="sr-only">
+                Direct PDF or image URL
+              </label>
+              <div className="m3-glass flex h-12 w-full flex-1 items-center gap-2 rounded-full px-4">
+                <Link2
+                  className="h-4 w-4 shrink-0 text-[var(--md-on-surface-variant)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <input
+                  id="file-viewer-url"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={urlInput}
+                  onChange={(event) => {
+                    setUrlInput(event.target.value)
+                    if (urlError) setUrlError('')
+                  }}
+                  placeholder="Or paste a direct PDF / image URL..."
+                  className="h-full w-full bg-transparent text-sm text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="h-12 shrink-0 rounded-full bg-[var(--md-primary-container)] px-6 text-sm font-medium text-[var(--md-on-primary-container)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+              >
+                Preview
+              </button>
+            </form>
+
+            {urlError && (
+              <p role="alert" className="text-sm text-rose-400">
+                {urlError}
+              </p>
+            )}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
@@ -505,7 +637,9 @@ export default function FileViewerModal({ isOpen, onClose }) {
                 <FileText className="h-10 w-10 text-[var(--md-on-surface-variant)]" />
                 <p className="font-medium">Preview unavailable</p>
                 <p className="text-sm text-[var(--md-on-surface-variant)]">
-                  {file.name} · {formatFileSize(file.size)} · {file.type || 'Unknown MIME type'}
+                  {file.name} ·{' '}
+                  {file.size == null ? 'Linked file' : formatFileSize(file.size)} ·{' '}
+                  {file.type || 'Unknown MIME type'}
                 </p>
               </div>
             )}

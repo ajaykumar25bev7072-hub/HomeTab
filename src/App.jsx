@@ -64,11 +64,21 @@ function isTypingTarget(target) {
 }
 
 /**
+ * True when the drag carries files from the OS or the file manager.
+ * A drag of a clock widget or selected text has other types, so it is ignored.
+ */
+function isFileDrag(event) {
+  return Boolean(event.dataTransfer?.types?.includes?.('Files'))
+}
+
+/**
  * HomeTab — a minimal, customizable new tab page.
  *
  * Layout: Background (z-0) → Clock + SearchBar + ShortcutsGrid (centered
  * column) → gear button (top-right) → Zen toggle (bottom-left) → AIDock FAB
  * (fixed bottom-right) → settings drawer (z-50, slides in from the right).
+ *
+ * A file dropped anywhere on the window opens the file viewer with that file.
  */
 export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -76,6 +86,8 @@ export function App() {
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
   const [isFileViewerOpen, setIsFileViewerOpen] = useState(false)
+  const [viewerFile, setViewerFile] = useState(null)
+  const [isFileDragging, setIsFileDragging] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
   const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
@@ -148,7 +160,62 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [zenMode, setIsZenMode])
 
+  // Drop a file on any part of the window to open it in the file viewer.
+  // Only file drags get the overlay, so a widget drag is never affected.
+  useEffect(() => {
+    const onDragOver = (event) => {
+      if (!isFileDrag(event)) return
+      // A browser ignores the drop without this call.
+      event.preventDefault()
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+      setIsFileDragging(true)
+    }
+
+    const onDragLeave = (event) => {
+      if (!isFileDrag(event)) return
+      // Ignore leaves into a child element; only a window leave clears the overlay.
+      if (event.relatedTarget) return
+      setIsFileDragging(false)
+    }
+
+    const onDrop = (event) => {
+      if (!isFileDrag(event)) return
+      setIsFileDragging(false)
+      // The viewer handles its own drops; it calls preventDefault first.
+      if (event.defaultPrevented) return
+      event.preventDefault()
+
+      const droppedFile = event.dataTransfer?.files?.[0]
+      if (!droppedFile) return
+
+      setViewerFile(droppedFile)
+      setIsFileViewerOpen(true)
+    }
+
+    const onDragEnd = () => setIsFileDragging(false)
+
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('dragleave', onDragLeave)
+    window.addEventListener('drop', onDrop)
+    window.addEventListener('dragend', onDragEnd)
+    window.addEventListener('blur', onDragEnd)
+
+    return () => {
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('dragleave', onDragLeave)
+      window.removeEventListener('drop', onDrop)
+      window.removeEventListener('dragend', onDragEnd)
+      window.removeEventListener('blur', onDragEnd)
+    }
+  }, [])
+
   const closeSettings = useCallback(() => setIsSettingsOpen(false), [])
+
+  const closeFileViewer = useCallback(() => {
+    setIsFileViewerOpen(false)
+    // The file was handed to the viewer once, so a later open starts empty.
+    setViewerFile(null)
+  }, [])
 
   // Tells Background to reload the stored wallpaper after an upload or removal.
   const handleWallpaperChange = useCallback(() => {
@@ -261,6 +328,30 @@ export function App() {
         </motion.div>
       </main>
 
+      <AnimatePresence>
+        {isFileDragging && (
+          <motion.div
+            key="file-drop-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+            className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center p-4 sm:p-8"
+            aria-hidden="true"
+          >
+            <div className="m3-glass flex h-full w-full flex-col items-center justify-center gap-4 rounded-[32px] text-center text-[var(--md-on-surface)]">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+                <FolderOpen className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
+              </div>
+              <p className="text-lg font-medium">Drop file anywhere to preview</p>
+              <p className="text-sm text-[var(--md-on-surface-variant)]">
+                The file stays on your device
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {showAiDock && !zenMode && <AIDock />}
 
       <TodoWidget
@@ -345,7 +436,8 @@ export function App() {
       <Suspense fallback={null}>
         <FileViewerModal
           isOpen={isFileViewerOpen}
-          onClose={() => setIsFileViewerOpen(false)}
+          onClose={closeFileViewer}
+          initialFile={viewerFile}
         />
       </Suspense>
     </div>
