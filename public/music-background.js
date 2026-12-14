@@ -77,3 +77,13 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   mediaByTab.delete(tabId)
   broadcastState(state.windowId)
 })
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== 'loading') return
+
+  const state = mediaByTab.get(tabId)
+  if (!state) return
+
+  mediaByTab.delete(tabId)
+  broadcastState(state.windowId)
+})
