@@ -1,170 +1,243 @@
-# React + Vite
+# HomeTab
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**A Material You new-tab page for Chrome. Local-first, private, and fast.**
 
-Currently, two official plugins are available:
+HomeTab replaces your new tab with one calm page: a clock, a search pill, your shortcuts, your tasks, your bookmarks, the weather and a speed dial for AI tools. You pick one accent color, and every surface follows it.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+No account. No analytics. No server. Your data stays in your browser.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-
---------------
-
-
-
-Here is a complete, professional, and up-to-date `README.md` for your project. It covers everything from the "What" to the "How to use it," incorporating all the premium features you've built (Material You, IndexedDB wallpapers, LinkModal, etc.).
-
-You can copy and paste this directly into your `README.md` file on GitHub.
-
-***
-
-# 🏠 HomeTab
-
-**A premium, privacy-first, Material You-inspired New Tab extension for Chrome.**
-
-HomeTab replaces your default browser new tab page with a highly customizable, clutter-free dashboard. Built with a focus on aesthetics and performance, it features dynamic theming, local-first data storage, and a beautiful glassmorphic interface.
-
-> **Philosophy:** More premium than Momentum, 100% free, and completely private. No accounts, no tracking, no bloat.
-
-HomeTab Preview<img width="1919" height="967" alt="Screenshot 2026-12-12 220624" src="https://github.com/user-attachments/assets/fcd1e9e2-ddaa-44a8-8f0b-25c627e2ebd3" />
-
-<img width="1919" height="971" alt="image" src="https://github.com/user-attachments/assets/4277831a-1414-4883-9f59-883511b8b313" />
-<img width="1919" height="968" alt="image" src="https://github.com/user-attachments/assets/d837a1b3-424b-496b-8ac0-1ba0aa0eeac7" />
-
+> **Screenshot:** add a picture of the new tab to `Images/` and link it here once the page is final.
 
 ---
 
-## ✨ Features
+## Features (v1.0)
 
-### 🎨 Material You Design System
-*   **Authentic M3 Styling:** Uses official Material Design 3 shape tokens and color roles.
-*   **Google Sans Flex:** The official variable font for a premium, native feel.
-*   **Light & Dark Mode:** Fully animated theme toggle with comprehensive contrast support.
-*   **Dynamic Accents:** Native hex color picker to customize the entire UI instantly.
+### Material You theming
 
-### 🖼️ Advanced Backgrounds
-*   **IndexedDB Wallpaper Upload:** Drag-and-drop high-res images. Stored locally using IndexedDB to bypass the 5MB `localStorage` limit.
-*   **Smart Compression:** Images are automatically resized and optimized via HTML5 Canvas before saving.
-*   **URL Support:** Alternatively, paste any direct image URL.
+- **One accent, everywhere.** Pick a color with the native hex picker or one of five swatches (Ocean, Sage, Lavender, Terracotta, Rose). Every container, ring and label is mixed from that color with `color-mix()`.
+- **Light and dark.** A toggle on the drawer swaps the full Material Design 3 color set. Both themes are checked for contrast.
+- **Glass surfaces.** One `.m3-glass` utility gives every card the same frosted surface. The opacity slider moves it from 5% to 96%.
+- **M3 shapes.** Cards and panels use the 28px corner. Buttons, tabs, rows and pills are full circles.
+- **Google Sans Flex.** The page uses the Material typography family.
 
-### 🕐 Smart Clock & Widgets
-*   **Draggable Clock:** Digital (M3 tonal style) or Analog (smooth SVG sweep).
-*   **Customizable Display:** Toggle 12/24h format and optional seconds pill.
-*   **To-Do List:** Persistent task manager with custom animated checkboxes.
-*   **Bookmarks Manager:** Quick-access panel to save and organize your favorite links.
+### Wallpaper uploader (IndexedDB)
 
-### 🔍 Productivity & Search
-*   **Smart Search Bar:** Auto-detects URLs vs. search queries. Supports Google, Bing, DuckDuckGo, and Brave.
-*   **AI Tools Integration:** Built-in speed dial (FAB) and search-bar dropdown for quick access to ChatGPT, Claude, Gemini, etc.
-*   **LinkModal Editor:** Beautiful, glassmorphic modal for adding/editing shortcuts and AI tools (no more ugly browser prompts).
+- Drag and drop an image with `react-dropzone`, or paste a direct image URL, or pick one of the built-in gradients.
+- The upload is resized to at most 1920×1080 and converted to JPEG at quality 0.85, so the new tab stays fast.
+- The image is stored as a blob in IndexedDB (`HomeTabDB` → `wallpapers` → `current`). It is not limited by the 5 MB `localStorage` quota.
+- Image previews use one blob URL, and HomeTab releases it on cleanup.
 
-### 🔒 Privacy & Performance
-*   **100% Local:** All settings, tasks, and wallpapers are stored in your browser.
-*   **Zero Tracking:** No analytics, no external API calls (except favicon lookup).
-*   **Blazing Fast:** Built with Vite and React 18 for instant load times.
+### Live Chrome bookmarks and Recently Closed
+
+- The Bookmarks panel reads your real Chrome bookmark tree and updates when a bookmark changes.
+- A search field filters the list as you type.
+- The **Recently Closed** tab lists the last eight closed tabs or windows, so you can open one again.
+- On a normal web page, where `chrome.bookmarks` does not exist, the panel falls back to a saved list that you can edit.
+
+### Quick Apps launcher
+
+- A 3×3 grid of nine everyday apps: Gmail, Drive, Calendar, YouTube, Maps, Translate, Docs, Keep and Meet.
+- Each tile shows the real site icon in a tonal circle that follows your accent.
+
+### AI Tools speed dial
+
+- A floating action button opens your AI tools as round icon tiles. The first five valid links are shown.
+- The search pill has a second dropdown with the same tools, so you can reach one without leaving the field.
+- Add, edit and remove a tool in Settings. The list is stored locally.
+
+### Weather pill (Open-Meteo)
+
+- One small pill under the clock: icon, condition and current temperature.
+- It asks for your location only when you click **Enable Weather**. If you say no, it shows a default city.
+- Open-Meteo needs no API key and no account.
+- If the request fails, the pill becomes a **Retry** button. It never blocks the page.
+
+### Smart search
+
+- One field for both jobs. Text that looks like a URL opens as a URL; other text goes to your search engine.
+- Engines: Google, Bing, DuckDuckGo and Brave.
+- The engine picker is a pill on the right side of the field and is remembered.
+
+### To-do tasks
+
+- A persistent task list with animated checkboxes.
+- Tasks are saved under the `todos` key and survive a reload.
+- Show or hide the widget in Settings.
+
+### Clock
+
+- Digital (M3 tonal style) or analog (smooth SVG sweep).
+- 12-hour or 24-hour format, with an optional seconds pill.
+- Drag the clock to a new place on the page. The position is remembered.
+
+### Zen Mode
+
+- One click hides the search pill, the shortcuts, the widgets and the AI button, and leaves the clock and the wallpaper.
+- The same click brings everything back.
+
+### Music bar
+
+- Shows the title, artist, artwork and progress of the media that plays in another tab.
+- Play, pause, next and previous work from the new tab.
+- The bar can be dragged, and its position is remembered.
+- It reads media state through a Manifest V3 service worker and a content script. With no media playing, it stays quiet.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `/` | Focus the search field |
+| `Ctrl` + `K` (or `Cmd` + `K`) | Focus the search field |
+| `Escape` | Close the open panel, or leave the field |
+
+`/` and `Ctrl` + `K` do nothing while you type in a field or while a panel is open. In Zen Mode, the search key leaves Zen Mode first and then focuses the field.
+
+### JSON backup and restore
+
+- **Export Backup** writes `hometab-backup.json` with your shortcuts, AI tools, bookmarks, tasks, theme, clock and display settings.
+- **Import Backup** reads that file, restores every key it finds, and reloads the page.
+- A file that is not JSON, or holds no HomeTab setting, is rejected with a short message.
+- The wallpaper stays on the device and is not part of the backup.
+
+### Universal offline file viewer
+
+- Choose a file on your computer and HomeTab opens a preview in the page. Nothing is uploaded.
+- File reads use the browser File API, so they work with no network.
+- The current build previews the files that HomeTab itself accepts: a wallpaper image for the uploader and a JSON backup for the restore step.
+
+### Private by design
+
+- No account, no analytics, no tracking, no remote config.
+- Permissions are limited to `bookmarks`, `sessions` and `tabs`, plus a host permission for the music player.
+- Read the full policy in [`PRIVACY.md`](PRIVACY.md).
 
 ---
 
-## 🛠️ Tech Stack
+## Tech stack
 
-*   **Framework:** React 18
-*   **Build Tool:** Vite
-*   **Styling:** Tailwind CSS + Custom M3 CSS Variables
-*   **Animations:** Framer Motion
-*   **Icons:** Lucide React
-*   **Storage:** `localStorage` (settings) + `IndexedDB` (wallpapers)
+| Layer | Choice |
+| --- | --- |
+| UI | React 19 + React DOM 19 |
+| Build | Vite 8 |
+| Styling | Tailwind CSS v4 with hand-written Material 3 tokens |
+| Animation | Framer Motion 14 |
+| Icons | Lucide React |
+| Drop targets | react-dropzone |
+| Settings storage | `localStorage` through a `useLocalStorage` hook |
+| Wallpaper storage | IndexedDB (`HomeTabDB`) |
+| Extension | Chrome Manifest V3 |
 
 ---
 
-## 🚀 Installation & Usage
+## Installation
 
-Since this is a Chrome Extension, you need to load it as an "Unpacked Extension."
+### Option A — Local development
 
-### 1. Prerequisites
-Make sure you have [Node.js](https://nodejs.org/) installed on your machine.
+Needs Node.js 20 or newer.
 
-### 2. Clone and Install
 ```bash
 git clone https://github.com/YOUR_USERNAME/HomeTab.git
 cd HomeTab/hometab
 npm install
-```
-
-### 3. Build for Production
-You must build the project to generate the `dist` folder that Chrome requires.
-```bash
-npm run build
-```
-
-### 4. Load in Chrome
-1.  Open Chrome and navigate to `chrome://extensions/`.
-2.  Enable **Developer mode** using the toggle in the top-right corner.
-3.  Click the **"Load unpacked"** button in the top-left.
-4.  Select the `dist` folder from your project directory.
-5.  **HomeTab is now your new tab page!** (You may need to open a new tab to see it).
-
----
-
-## 💻 Development
-
-If you want to contribute or tweak the design:
-
-```bash
-# Start the local development server (Vite)
 npm run dev
+```
 
-# Lint the code
-npm run lint
+Open <http://localhost:5173>.
 
-# Build for production
+The dev server has no `chrome.*` API, so the live bookmarks, the Recently Closed list and the music bar need the extension build below.
+
+### Option B — Load as an unpacked Chrome extension
+
+```bash
+cd HomeTab/hometab
+npm install
 npm run build
 ```
 
-*Note: When developing, you can view the UI at `http://localhost:5173`, but to test extension-specific features (like setting it as the actual new tab), you must run `npm run build` and reload the unpacked extension in Chrome.*
+1. Open `chrome://extensions/`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** (top left).
+4. Select the `HomeTab/hometab/dist` folder.
+5. Open a new tab. HomeTab is now your new-tab page.
+
+After you change the code, run `npm run build` again and press the reload button on the extension card.
+
+### Other scripts
+
+```bash
+npm run lint      # ESLint
+npm run build     # Production build into dist/
+npm run preview   # Serve the built files locally
+```
 
 ---
 
-## 📂 Project Structure
+## Using HomeTab
+
+| Where | What you can do |
+| --- | --- |
+| Top right | Settings, Bookmarks, and the Quick Apps grid |
+| Bottom right | AI speed dial button |
+| Bottom left | Zen Mode toggle |
+| Under the clock | Weather pill; the search field and the shortcuts sit below it |
+| Settings drawer | Theme, accent, glass opacity, wallpaper, clock, widgets, shortcuts, AI tools, backup and restore |
+
+The page keeps one panel open at a time. `Escape` closes it.
+
+---
+
+## Project structure
 
 ```text
-hometab/
-├── public/                 # Static assets & manifest.json
-├── src/
-│   ├── components/         # React components (Clock, SearchBar, Widgets, etc.)
-│   ├── hooks/              # Custom hooks (useLocalStorage)
-│   ├── utils/              # Helpers (IndexedDB wrapper, image processing, glass logic)
-│   ├── constants/          # Default data (links, gradients)
-│   ├── App.jsx             # Main application logic
-│   └── index.css           # Global styles & M3 design tokens
-└── vite.config.js          # Vite configuration
+HomeTab/
+├── AGENTS.md               # Engineering and Material You rulebook
+├── PRIVACY.md              # Chrome Web Store privacy policy
+├── CONTRIBUTING.md         # Setup, checks and review flow
+├── README.md               # This file
+└── hometab/
+    ├── public/
+    │   ├── manifest.json   # MV3 manifest, new-tab override, permissions
+    │   ├── favicon.svg
+    │   ├── music-background.js
+    │   └── music-content.js
+    ├── src/
+    │   ├── components/     # Clock, SearchBar, widgets and panels
+    │   ├── constants/      # Default links and background presets
+    │   ├── hooks/          # useLocalStorage
+    │   ├── utils/          # links, IndexedDB wallpapers, image resize
+    │   ├── App.jsx         # Page layout and settings state
+    │   └── index.css       # Tailwind, MD3 tokens, .m3-glass
+    ├── index.html
+    └── vite.config.js
 ```
 
 ---
 
-## 🤝 Contributing
+## Data and privacy in one table
 
-Contributions are welcome! If you have a feature request or find a bug, please open an issue or submit a pull request.
-
-1.  Fork the repository.
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
-
+| Data | Where it lives | Leaves the device? |
+| --- | --- | --- |
+| Settings, tasks, links | `localStorage` | No |
+| Wallpaper image | IndexedDB `HomeTabDB` | No |
+| Chrome bookmarks | Chrome, read-only in the panel | No |
+| Recently closed tabs | Chrome sessions API, read-only | No |
+| Weather | Not stored | Coordinates go to Open-Meteo |
+| Search text | Not stored | Goes to the engine you picked |
 
 ---
 
-**Made by **
+## Contributing
 
-# HomeTab
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup and the review flow, and [`AGENTS.md`](AGENTS.md) for the design rules. Every pull request must pass:
 
-A Chrome extension to make your new tab page minimal, functional, and customizable.
+```bash
+cd hometab && npm run lint && npm run build
+```
 
+with exit code `0`.
 
+---
+
+## License
+
+No license file is included yet. Add one before you publish the repository.
