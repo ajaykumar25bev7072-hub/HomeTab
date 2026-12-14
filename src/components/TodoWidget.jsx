@@ -83,7 +83,7 @@ export default function TodoWidget({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: -8 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-            className="m3-glass absolute left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
+            className="m3-glass fixed left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
           >
             <header className="mb-4 flex items-start justify-between gap-3">
               <div>

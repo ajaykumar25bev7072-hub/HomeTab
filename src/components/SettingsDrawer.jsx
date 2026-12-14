@@ -285,7 +285,7 @@ export default function SettingsDrawer({
   onAccentColorChange,
   glassOpacity = 10,
   onGlassOpacityChange,
-  showTodos = false,
+  showTodos = true,
   onShowTodosChange,
   todoNotes = [],
   onTodoNotesChange,

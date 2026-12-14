@@ -84,7 +84,7 @@ export function App() {
   const [showSeconds, setShowSeconds] = useLocalStorage('showSeconds', false)
   const [showShortcuts, setShowShortcuts] = useLocalStorage('showShortcuts', true)
   const [showAiDock, setShowAiDock] = useLocalStorage('showAiDock', true)
-  const [showTodos, setShowTodos] = useLocalStorage('showTodos', false)
+  const [showTodos, setShowTodos] = useLocalStorage('showTodos', true)
   const [showBookmarks, setShowBookmarks] = useLocalStorage('showBookmarks', true)
   const [accentColor, setAccentColor] = useLocalStorage('accentColor', DEFAULT_ACCENT)
   const [glassOpacity, setGlassOpacity] = useLocalStorage('glassOpacity', DEFAULT_GLASS_PERCENT)
@@ -99,6 +99,8 @@ export function App() {
   const safeThemeMode = toSafeTheme(themeMode)
   const isLightTheme = safeThemeMode === 'light'
   const zenMode = Boolean(isZenMode)
+  // Anything but a stored `false` counts as visible, so a bad value cannot hide the widget.
+  const showTodoWidget = showTodos !== false && !zenMode
 
   // The theme attribute on <html> drives every token in index.css.
   useEffect(() => {
@@ -250,7 +252,7 @@ export function App() {
       {showAiDock && !zenMode && <AIDock />}
 
       <TodoWidget
-        visible={showTodos && !zenMode}
+        visible={showTodoWidget}
         isOpen={isTodoOpen}
         glassOpacity={safeGlassPercent}
         onOpen={() => {
