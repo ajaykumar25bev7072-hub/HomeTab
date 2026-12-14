@@ -2,12 +2,11 @@
   "manifest_version": 3,
   "name": "HomeTab",
   "version": "1.0.0",
-  "description": "A customizable new tab dashboard.",
+  "description": "A customizable new tab dashboard with an offline file preview.",
   "chrome_url_overrides": {
     "newtab": "index.html"
   },
   "permissions": [
-    "tabs",
     "bookmarks",
     "sessions"
   ]
