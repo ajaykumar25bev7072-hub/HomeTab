@@ -3,13 +3,18 @@ import {
   Cloud,
   CloudDrizzle,
   CloudFog,
+  CloudHail,
   CloudLightning,
   CloudRain,
   CloudSnow,
   CloudSun,
+  CloudSunRain,
+  Haze,
   Loader2,
   LocateFixed,
   Sun,
+  SunSnow,
+  Wind,
 } from 'lucide-react'
 
 /** Used when the browser gives no location. Hyderabad, India. */
@@ -29,20 +34,26 @@ function getWeatherDetails(code) {
   if (code === 1) return { description: 'Mostly clear', Icon: Sun }
   if (code === 2) return { description: 'Partly cloudy', Icon: CloudSun }
   if (code === 3) return { description: 'Overcast', Icon: Cloud }
-  if (code === 45 || code === 48) return { description: 'Foggy', Icon: CloudFog }
+  if (code === 45) return { description: 'Foggy', Icon: CloudFog }
+  if (code === 48) return { description: 'Rime fog', Icon: Haze }
   if ([51, 53, 55, 56, 57].includes(code)) {
     return { description: 'Drizzle', Icon: CloudDrizzle }
   }
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) {
+  if ([61, 63, 65, 80, 81, 82].includes(code)) {
     return { description: 'Rain', Icon: CloudRain }
   }
-  if ([71, 73, 75, 77, 85, 86].includes(code)) {
+  if ([66, 67].includes(code)) {
+    return { description: 'Freezing rain', Icon: CloudSunRain }
+  }
+  if ([71, 73, 77, 85, 86].includes(code)) {
     return { description: 'Snow', Icon: CloudSnow }
   }
-  if ([95, 96, 99].includes(code)) {
-    return { description: 'Thunderstorms', Icon: CloudLightning }
+  if (code === 75) return { description: 'Heavy snow', Icon: SunSnow }
+  if (code === 95) return { description: 'Thunderstorms', Icon: CloudLightning }
+  if ([96, 99].includes(code)) {
+    return { description: 'Hailstorm', Icon: CloudHail }
   }
-  return { description: 'Current weather', Icon: Cloud }
+  return { description: 'Current weather', Icon: Wind }
 }
 
 /** Fetches the current temperature for a point. Throws on any bad answer. */
