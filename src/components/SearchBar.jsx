@@ -57,8 +57,6 @@ function AiToolRow({ title, url, index }) {
     <motion.a
       role="menuitem"
       href={url}
-      target="_blank"
-      rel="noopener noreferrer"
       initial={{ opacity: 0, y: -6, scale: 0.9 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.9 }}
@@ -152,7 +150,7 @@ function SearchBar({ inputRef }) {
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="relative flex h-14 w-full items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] px-5 text-[var(--md-on-surface)] shadow-2xl backdrop-blur-xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
+        className="m3-glass relative flex h-14 w-full items-center gap-2 rounded-full px-5 text-[var(--md-on-surface)] shadow-2xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
       >
         <label htmlFor="hometab-search" className="sr-only">
           Search

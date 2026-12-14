@@ -9,6 +9,8 @@ import AIDock from './components/AIDock.jsx'
 import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
+import QuickAppsMenu from './components/QuickAppsMenu.jsx'
+import MusicBar from './components/MusicBar.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
 
@@ -70,7 +72,9 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isTodoOpen, setIsTodoOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
+  const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
+  const [backgroundImageError, setBackgroundImageError] = useState(false)
   const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
     'backgroundGradient',
     DEFAULT_GRADIENT,
@@ -89,7 +93,7 @@ export function App() {
   const [wallpaperRevision, setWallpaperRevision] = useState(0)
 
   const searchInputRef = useRef(null)
-
+  const [todoNotes, setTodoNotes] = useLocalStorage('todoNotes', [])
   const safeAccentColor = toSafeAccent(accentColor)
   const safeGlassPercent = toGlassPercent(glassOpacity)
   const safeThemeMode = toSafeTheme(themeMode)
@@ -132,6 +136,7 @@ export function App() {
         setIsSettingsOpen(false)
         setIsTodoOpen(false)
         setIsBookmarksOpen(false)
+        setIsQuickAppsOpen(false)
       }
     }
 
@@ -163,14 +168,19 @@ export function App() {
       <Background
         image={backgroundImage}
         gradient={backgroundGradient}
+        onImageLoad={() => setBackgroundImageError(false)}
+        onImageError={() => setBackgroundImageError(true)}
         revision={wallpaperRevision}
       />
+
+      <MusicBar />
 
       <button
         type="button"
         onClick={() => {
           setIsTodoOpen(false)
           setIsBookmarksOpen(false)
+          setIsQuickAppsOpen(false)
           setIsSettingsOpen(true)
         }}
         aria-label="Open settings"
@@ -230,7 +240,7 @@ export function App() {
                 transition={{ duration: 0.22, ease: 'easeOut' }}
                 className="w-full"
               >
-                <ShortcutsGrid glassOpacity={safeGlassPercent} />
+                <ShortcutsGrid />
               </motion.div>
             )}
           </AnimatePresence>
@@ -246,6 +256,7 @@ export function App() {
         onOpen={() => {
           setIsSettingsOpen(false)
           setIsBookmarksOpen(false)
+          setIsQuickAppsOpen(false)
           setIsTodoOpen(true)
         }}
         onClose={() => setIsTodoOpen(false)}
@@ -258,9 +269,23 @@ export function App() {
         onOpen={() => {
           setIsSettingsOpen(false)
           setIsTodoOpen(false)
+          setIsQuickAppsOpen(false)
           setIsBookmarksOpen(true)
         }}
         onClose={() => setIsBookmarksOpen(false)}
+      />
+
+      <QuickAppsMenu
+        visible={!zenMode}
+        isOpen={isQuickAppsOpen && !zenMode}
+        onOpenChange={(open) => {
+          setIsQuickAppsOpen(open)
+          if (open) {
+            setIsSettingsOpen(false)
+            setIsTodoOpen(false)
+            setIsBookmarksOpen(false)
+          }
+        }}
       />
 
       <SettingsDrawer
@@ -276,6 +301,8 @@ export function App() {
         onWallpaperChange={handleWallpaperChange}
         backgroundImage={backgroundImage}
         onBackgroundImageChange={setBackgroundImage}
+        backgroundImageError={backgroundImageError}
+        onBackgroundImageErrorDismiss={() => setBackgroundImageError(false)}
         backgroundGradient={backgroundGradient}
         onBackgroundGradientChange={setBackgroundGradient}
         format={clockFormat}
@@ -294,6 +321,8 @@ export function App() {
         onGlassOpacityChange={setGlassOpacity}
         showTodos={showTodos}
         onShowTodosChange={setShowTodos}
+        todoNotes={todoNotes}
+        onTodoNotesChange={setTodoNotes}
         showBookmarks={showBookmarks}
         onShowBookmarksChange={setShowBookmarks}
         themeMode={safeThemeMode}

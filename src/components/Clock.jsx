@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { RotateCcw } from 'lucide-react'
 import AnalogClock from './AnalogClock.jsx'
+import WeatherBar from './WeatherBar.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 
 /**
@@ -28,6 +29,7 @@ function clampPosition(x, y, element) {
 
 /**
  * Lock-screen clock: compact frosted card, not a full-width block.
+ * The local weather pill (WeatherBar) sits under the card.
  *
  * @param {object} props
  * @param {'12h' | '24h'} props.format
@@ -112,7 +114,7 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
       style={{ transform: `translate(${safeX}px, ${safeY}px)` }}
       className="relative mt-12 cursor-grab text-center text-[var(--md-on-surface)] select-none active:cursor-grabbing"
     >
-      <div className="relative rounded-[32px] border border-[color-mix(in_srgb,var(--md-on-surface)_15%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_55%,transparent)] px-9 py-6 shadow-lg backdrop-blur-xl">
+      <div className="m3-glass relative rounded-[32px] px-9 py-6 shadow-lg">
         <button
           type="button"
           onMouseDown={(event) => event.stopPropagation()}
@@ -129,9 +131,18 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
         </p>
 
         {isAnalog ? (
-          <div className="mt-4 flex justify-center">
-            <AnalogClock />
-          </div>
+          <>
+            {/* Top: tonal date pill. */}
+            <div className="mt-3 flex justify-center">
+              <span className="rounded-full bg-[var(--md-primary-container)] px-4 py-1 text-xs font-semibold text-[var(--md-on-primary-container)]">
+                {date}
+              </span>
+            </div>
+
+            <div className="mt-4 flex justify-center">
+              <AnalogClock />
+            </div>
+          </>
         ) : (
           <>
             {/* Top: tonal date pill. */}
@@ -177,6 +188,8 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
           </>
         )}
       </div>
+
+      <WeatherBar />
     </div>
   )
 }

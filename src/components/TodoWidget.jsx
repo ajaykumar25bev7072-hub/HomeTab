@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ListTodo, Plus, Trash2, X } from 'lucide-react'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
-import { glassSurface } from '../utils/glass.js'
 
 function createTodoId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -27,18 +26,11 @@ export default function TodoWidget({
   isOpen = false,
   onOpen,
   onClose,
-  glassOpacity = 10,
 }) {
   const [todos, setTodos] = useLocalStorage('todos', [])
   const [text, setText] = useState('')
   const safeTodos = Array.isArray(todos) ? todos : []
   const remaining = safeTodos.filter((todo) => !todo.completed).length
-
-  const glassStyle = {
-    backgroundColor: glassSurface(glassOpacity),
-    backdropFilter: 'blur(12px)',
-    WebkitBackdropFilter: 'blur(12px)',
-  }
 
   const addTodo = (event) => {
     event.preventDefault()
@@ -91,8 +83,7 @@ export default function TodoWidget({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: -8 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-            style={glassStyle}
-            className="absolute left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] p-5 text-[var(--md-on-surface)] shadow-2xl"
+            className="m3-glass absolute left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
           >
             <header className="mb-4 flex items-start justify-between gap-3">
               <div>
