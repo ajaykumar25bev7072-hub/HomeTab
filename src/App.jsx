@@ -10,6 +10,7 @@ import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
 import QuickAppsMenu from './components/QuickAppsMenu.jsx'
+import TicTacToeWidget from './components/TicTacToeWidget.jsx'
 import MusicBar from './components/MusicBar.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
@@ -73,6 +74,7 @@ export function App() {
   const [isTodoOpen, setIsTodoOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
+  const [isGameOpen, setIsGameOpen] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
   const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
@@ -139,6 +141,7 @@ export function App() {
         setIsTodoOpen(false)
         setIsBookmarksOpen(false)
         setIsQuickAppsOpen(false)
+        setIsGameOpen(false)
       }
     }
 
@@ -183,6 +186,7 @@ export function App() {
           setIsTodoOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
+          setIsGameOpen(false)
           setIsSettingsOpen(true)
         }}
         aria-label="Open settings"
@@ -195,7 +199,10 @@ export function App() {
       {/* Zen toggle, mirrors the AI FAB in the opposite corner. */}
       <button
         type="button"
-        onClick={() => setIsZenMode((current) => !current)}
+        onClick={() => {
+          setIsZenMode((current) => !current)
+          setIsGameOpen(false)
+        }}
         aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
         aria-pressed={zenMode}
         title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
@@ -259,6 +266,7 @@ export function App() {
           setIsSettingsOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
+          setIsGameOpen(false)
           setIsTodoOpen(true)
         }}
         onClose={() => setIsTodoOpen(false)}
@@ -272,6 +280,7 @@ export function App() {
           setIsSettingsOpen(false)
           setIsTodoOpen(false)
           setIsQuickAppsOpen(false)
+          setIsGameOpen(false)
           setIsBookmarksOpen(true)
         }}
         onClose={() => setIsBookmarksOpen(false)}
@@ -286,8 +295,22 @@ export function App() {
             setIsSettingsOpen(false)
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
+            setIsGameOpen(false)
           }
         }}
+      />
+
+      <TicTacToeWidget
+        visible={!zenMode}
+        isOpen={isGameOpen}
+        onOpen={() => {
+          setIsSettingsOpen(false)
+          setIsTodoOpen(false)
+          setIsBookmarksOpen(false)
+          setIsQuickAppsOpen(false)
+          setIsGameOpen(true)
+        }}
+        onClose={() => setIsGameOpen(false)}
       />
 
       <SettingsDrawer
@@ -298,6 +321,8 @@ export function App() {
           if (open) {
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
+            setIsQuickAppsOpen(false)
+            setIsGameOpen(false)
           }
         }}
         onWallpaperChange={handleWallpaperChange}
