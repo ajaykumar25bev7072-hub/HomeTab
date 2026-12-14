@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Search, Sparkles } from 'lucide-react'
+import FaviconBadge from './FaviconBadge.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 import { DEFAULT_AI_TOOLS } from '../constants/links.js'
-import { sanitizeLinkUrl } from '../utils/links.js'
+import { getHostname, sanitizeLinkUrl } from '../utils/links.js'
 
 /** Search engines offered in the pill's right-side switcher (PRD §4.4). */
 const SEARCH_ENGINES = [
@@ -35,23 +36,10 @@ function toSearchUrl(engineId, text) {
   return `${engine.url}${encodeURIComponent(text.trim())}`
 }
 
-/** Safely extracts the hostname for the favicon lookup, '' when unparseable. */
-function getHost(url) {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return ''
-  }
-}
-
 /** One compact dropdown row: round favicon and the tool title. */
 function AiToolRow({ title, url, index }) {
-  const [iconFailed, setIconFailed] = useState(false)
-
-  const host = getHost(url)
-  const showFavicon = host !== '' && !iconFailed
+  const host = getHostname(url)
   const label = typeof title === 'string' && title.trim() ? title.trim() : host
-  const fallbackLetter = label.charAt(0).toUpperCase() || '?'
 
   return (
     <motion.a
@@ -63,24 +51,7 @@ function AiToolRow({ title, url, index }) {
       transition={{ ...SPRING, delay: index * 0.04 }}
       className="flex items-center gap-3 rounded-full px-2 py-1.5 outline-none transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)]"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]">
-        {showFavicon ? (
-          <img
-            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-            alt=""
-            width="64"
-            height="64"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setIconFailed(true)}
-            className="h-5 w-5 rounded-full object-contain"
-          />
-        ) : (
-          <span className="text-[10px] font-medium text-[var(--md-on-surface-variant)]">
-            {fallbackLetter}
-          </span>
-        )}
-      </span>
+      <FaviconBadge url={url} size="sm" />
 
       <span className="min-w-0 flex-1 truncate text-sm font-normal text-[var(--md-on-surface)]">
         {label}

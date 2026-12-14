@@ -93,7 +93,6 @@ export function App() {
   const [wallpaperRevision, setWallpaperRevision] = useState(0)
 
   const searchInputRef = useRef(null)
-  const [todoNotes, setTodoNotes] = useLocalStorage('todoNotes', [])
   const safeAccentColor = toSafeAccent(accentColor)
   const safeGlassPercent = toGlassPercent(glassOpacity)
   const safeThemeMode = toSafeTheme(themeMode)
@@ -323,8 +322,6 @@ export function App() {
         onGlassOpacityChange={setGlassOpacity}
         showTodos={showTodos}
         onShowTodosChange={setShowTodos}
-        todoNotes={todoNotes}
-        onTodoNotesChange={setTodoNotes}
         showBookmarks={showBookmarks}
         onShowBookmarksChange={setShowBookmarks}
         themeMode={safeThemeMode}

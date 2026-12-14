@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Globe } from 'lucide-react'
+import { getHostname } from '../utils/links.js'
 
 /**
  * Circular Material You badge that holds a real site favicon.
@@ -21,15 +22,6 @@ const SIZES = {
 const TONAL_CIRCLE =
   'bg-[var(--md-primary-container)] border border-[color-mix(in_srgb,var(--md-primary)_30%,transparent)]'
 
-/** Safely extracts the hostname for the favicon lookup, '' when unparseable. */
-function getHost(url) {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return ''
-  }
-}
-
 /**
  * @param {object} props
  * @param {string} props.url - the link the favicon belongs to
@@ -39,7 +31,7 @@ function getHost(url) {
 export default function FaviconBadge({ url, size = 'md', className = '' }) {
   const [hasFailed, setHasFailed] = useState(false)
 
-  const host = getHost(url)
+  const host = getHostname(url)
   const dimensions = SIZES[size] ?? SIZES.md
   const showFavicon = host !== '' && !hasFailed
 

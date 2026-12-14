@@ -8,7 +8,6 @@ import {
   Image as ImageIcon,
   LayoutGrid,
   Link2,
-  ListTodo,
   Moon,
   Palette,
   Pencil,
@@ -266,8 +265,6 @@ function LinkList({ items, emptyText, addLabel, onAdd, onEdit, onRemove }) {
  * @param {'dark' | 'light'} props.themeMode
  * @param {(value: 'dark' | 'light') => void} props.onThemeModeChange
  * @param {(open: boolean) => void} props.onOpenChange
- * @param {{ text: string, completed: boolean }[]} props.todoNotes
- * @param {(value: { text: string, completed: boolean }[]) => void} props.onTodoNotesChange
  */
 export default function SettingsDrawer({
   isOpen,
@@ -296,35 +293,15 @@ export default function SettingsDrawer({
   onGlassOpacityChange,
   showTodos = true,
   onShowTodosChange,
-  todoNotes = [],
-  onTodoNotesChange,
   showBookmarks = true,
   onShowBookmarksChange,
   themeMode = 'dark',
   onThemeModeChange,
 }) {
-  const [newTodoNote, setNewTodoNote] = useState('')
   const is24Hour = format === '24h'
   const isAnalog = clockStyle === 'analog'
   const isLightTheme = themeMode === 'light'
   const hasImage = typeof backgroundImage === 'string' && backgroundImage.trim().length > 0
-  const todoItems = Array.isArray(todoNotes)
-    ? todoNotes.filter(
-        (todo) =>
-          todo &&
-          typeof todo.text === 'string' &&
-          typeof todo.completed === 'boolean',
-      )
-    : []
-
-  const addTodoNote = (event) => {
-    event.preventDefault()
-    const text = newTodoNote.trim()
-    if (!text) return
-
-    onTodoNotesChange?.([...todoItems, { text, completed: false }])
-    setNewTodoNote('')
-  }
   const safeAccentColor = toSafeHex(accentColor)
   const safeGlassPercent = Math.round(Math.min(100, Math.max(0, Number(glassOpacity) || 0)))
 
@@ -923,83 +900,6 @@ export default function SettingsDrawer({
           <p className="mt-3 px-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
             Your wallpaper image stays on this device.
           </p>
-        </Section>
-
-        <Section
-          icon={ListTodo}
-          title="To-do notes"
-          description="Your list is saved to this browser automatically."
-        >
-          <form onSubmit={addTodoNote} className="flex gap-2">
-            <label htmlFor="hometab-todo-note" className="sr-only">
-              New to-do note
-            </label>
-            <input
-              id="hometab-todo-note"
-              type="text"
-              value={newTodoNote}
-              onChange={(event) => setNewTodoNote(event.target.value)}
-              placeholder="Add a to-do note..."
-              className="min-w-0 flex-1 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[var(--md-surface-container-high)] px-4 py-2 text-sm font-normal text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)] transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-            />
-            <button
-              type="submit"
-              disabled={!newTodoNote.trim()}
-              aria-label="Add to-do note"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--md-primary)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.5} />
-            </button>
-          </form>
-
-          {todoItems.length > 0 ? (
-            <ul className="mt-4 space-y-2">
-              {todoItems.map((todo, index) => (
-                <li
-                  key={`${todo.text}-${index}`}
-                  className="flex items-start gap-3 rounded-xl border border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)] bg-[color-mix(in_srgb,var(--md-surface)_35%,transparent)] px-3 py-2"
-                >
-                  <input
-                    type="checkbox"
-                    checked={todo.completed}
-                    aria-label={`Mark "${todo.text}" as complete`}
-                    onChange={() =>
-                      onTodoNotesChange?.(
-                        todoItems.map((item, itemIndex) =>
-                          itemIndex === index ? { ...item, completed: !item.completed } : item,
-                        ),
-                      )
-                    }
-                    className="mt-1 h-4 w-4 shrink-0 accent-[var(--md-primary)]"
-                  />
-                  <span
-                    className={`min-w-0 flex-1 break-words text-sm ${
-                      todo.completed
-                        ? 'text-[var(--md-on-surface-variant)] line-through'
-                        : 'text-[var(--md-on-surface)]'
-                    }`}
-                  >
-                    {todo.text}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`Delete "${todo.text}"`}
-                    onClick={() =>
-                      onTodoNotesChange?.(todoItems.filter((_, itemIndex) => itemIndex !== index))
-                    }
-                    className="shrink-0 rounded-lg p-1 text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] hover:text-[var(--md-on-surface)]"
-                  >
-                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-4 flex items-center gap-2 text-xs text-[var(--md-on-surface-variant)]">
-              <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
-              No to-do notes yet.
-            </p>
-          )}
         </Section>
       </motion.aside>
 

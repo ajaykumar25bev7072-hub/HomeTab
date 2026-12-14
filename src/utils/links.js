@@ -10,6 +10,20 @@
  * - `javascript:` (any casing) is rejected outright
  * - anything without a protocol gets `https://` prepended
  */
+/**
+ * Returns the plain hostname of a URL, or '' when the URL cannot be parsed.
+ * The favicon badge and the link captions share this one helper.
+ */
+export function getHostname(rawUrl) {
+  if (typeof rawUrl !== 'string') return ''
+
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
 export function sanitizeLinkUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return null
 

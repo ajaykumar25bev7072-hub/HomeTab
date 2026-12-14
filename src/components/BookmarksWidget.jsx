@@ -1,18 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Bookmark, History, Plus, Search, X } from 'lucide-react'
+import FaviconBadge from './FaviconBadge.jsx'
 import LinkModal from './LinkModal.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
-import { sanitizeLinkUrl } from '../utils/links.js'
-
-/** Returns a hostname for the row caption, '' when the URL cannot be parsed. */
-function getHost(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return ''
-  }
-}
+import { getHostname, sanitizeLinkUrl } from '../utils/links.js'
 
 /**
  * Returns the Chrome bookmarks API, or null on a normal web page.
@@ -67,33 +59,12 @@ function toRecentTabs(sessions) {
 
 /** One row: round favicon, title, host, and an optional delete button. */
 function BookmarkRow({ title, url, onRemove }) {
-  const [iconFailed, setIconFailed] = useState(false)
-
-  const host = getHost(url)
+  const host = getHostname(url)
   const cleanTitle = typeof title === 'string' && title.trim() ? title.trim() : url
-  const fallbackLetter = cleanTitle.charAt(0).toUpperCase() || '?'
-  const showFavicon = host !== '' && !iconFailed
 
   return (
     <li className="flex items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)] px-3 py-2 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)]">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]">
-        {showFavicon ? (
-          <img
-            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-            alt=""
-            width="64"
-            height="64"
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setIconFailed(true)}
-            className="h-4 w-4 rounded-full object-contain"
-          />
-        ) : (
-          <span className="text-[10px] font-medium text-[var(--md-on-surface-variant)]">
-            {fallbackLetter}
-          </span>
-        )}
-      </span>
+      <FaviconBadge url={url} size="sm" />
 
       <a
         href={url}
