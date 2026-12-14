@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Settings } from 'lucide-react'
 import Background from './components/Background.jsx'
@@ -8,19 +8,59 @@ import ShortcutsGrid from './components/ShortcutsGrid.jsx'
 import AIDock from './components/AIDock.jsx'
 import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
+import BookmarksWidget from './components/BookmarksWidget.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
+
+const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
+const DEFAULT_ACCENT = '#6366f1'
+const DEFAULT_GLASS_PERCENT = 10
+const DEFAULT_THEME = 'dark'
+
+/** Accent names from earlier versions, kept so old saved settings still work. */
+const LEGACY_ACCENTS = {
+  indigo: '#6366f1',
+  emerald: '#10b981',
+  rose: '#f43f5e',
+  amber: '#f59e0b',
+  sky: '#0ea5e9',
+}
+
+/** Returns a valid hex color for any stored accent value. */
+function toSafeAccent(value) {
+  if (typeof value === 'string' && HEX_PATTERN.test(value)) return value.toLowerCase()
+  if (typeof value === 'string' && LEGACY_ACCENTS[value]) return LEGACY_ACCENTS[value]
+  return DEFAULT_ACCENT
+}
+
+/**
+ * Returns the glass opacity as a whole percent from 0 to 100.
+ * Older builds stored a fraction (0.05 to 0.3), so small values are scaled up.
+ */
+function toGlassPercent(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return DEFAULT_GLASS_PERCENT
+
+  const percent = number > 0 && number <= 1 ? number * 100 : number
+  return Math.round(Math.min(100, Math.max(0, percent)))
+}
+
+/** Only 'light' and 'dark' are valid stored themes. */
+function toSafeTheme(value) {
+  return value === 'light' ? 'light' : DEFAULT_THEME
+}
 
 /**
  * HomeTab — a minimal, customizable new tab page.
  *
  * Layout: Background (z-0) → Clock + SearchBar + ShortcutsGrid (centered
- * column) → gear button (top-right) → AIDock (fixed bottom) → settings
+ * column) → gear button (top-right) → AIDock FAB (fixed bottom-right) → settings
  * drawer (z-50, slides in from the right).
  */
 export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
   const [isTodoOpen, setIsTodoOpen] = useState(false)
+  const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
   const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
@@ -29,43 +69,66 @@ export function App() {
   )
   const [clockFormat, setClockFormat] = useLocalStorage('clockFormat', '24h')
   const [clockStyle, setClockStyle] = useLocalStorage('clockStyle', 'digital')
+  const [showSeconds, setShowSeconds] = useLocalStorage('showSeconds', false)
   const [showShortcuts, setShowShortcuts] = useLocalStorage('showShortcuts', true)
   const [showAiDock, setShowAiDock] = useLocalStorage('showAiDock', true)
   const [showTodos, setShowTodos] = useLocalStorage('showTodos', false)
-  const [accentColor, setAccentColor] = useLocalStorage('accentColor', 'indigo')
-  const [glassOpacity, setGlassOpacity] = useLocalStorage('glassOpacity', 0.1)
+  const [showBookmarks, setShowBookmarks] = useLocalStorage('showBookmarks', true)
+  const [accentColor, setAccentColor] = useLocalStorage('accentColor', DEFAULT_ACCENT)
+  const [glassOpacity, setGlassOpacity] = useLocalStorage('glassOpacity', DEFAULT_GLASS_PERCENT)
+  const [themeMode, setThemeMode] = useLocalStorage('themeMode', DEFAULT_THEME)
+  const [wallpaperRevision, setWallpaperRevision] = useState(0)
 
-  const accentOptions = ['indigo', 'emerald', 'rose', 'amber', 'sky']
-  const safeAccentColor = accentOptions.includes(accentColor) ? accentColor : 'indigo'
-  const parsedGlassOpacity = Number(glassOpacity)
-  const safeGlassOpacity = Number.isFinite(parsedGlassOpacity)
-    ? Math.min(0.3, Math.max(0.05, parsedGlassOpacity))
-    : 0.1
   const [todoNotes, setTodoNotes] = useLocalStorage('todoNotes', [])
+  const safeAccentColor = toSafeAccent(accentColor)
+  const safeGlassPercent = toGlassPercent(glassOpacity)
+  const safeThemeMode = toSafeTheme(themeMode)
+  const isLightTheme = safeThemeMode === 'light'
+
+  // The theme attribute on <html> drives every token in index.css.
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', safeThemeMode)
+  }, [safeThemeMode])
 
   const closeSettings = useCallback(() => setIsSettingsOpen(false), [])
 
+  // Tells Background to reload the stored wallpaper after an upload or removal.
+  const handleWallpaperChange = useCallback(() => {
+    setWallpaperRevision((current) => current + 1)
+  }, [])
+
   return (
     <div
-      className={`relative min-h-screen w-full overflow-hidden bg-gray-950 text-white font-light theme-${safeAccentColor}`}
-      style={{ '--glass-opacity': safeGlassOpacity }}
+      className="relative min-h-screen w-full overflow-hidden bg-[var(--md-surface)] text-[var(--md-on-surface)] font-light"
+      style={{
+        '--accent-primary': safeAccentColor,
+        '--accent-hover': `color-mix(in srgb, ${safeAccentColor} 82%, black)`,
+        // Darken the accent on a light surface so the clock and accents stay readable.
+        '--md-primary': isLightTheme
+          ? `color-mix(in srgb, ${safeAccentColor} 72%, black)`
+          : safeAccentColor,
+        // The CSS surface blends this as a fraction, so it gets percent / 100.
+        '--glass-opacity': safeGlassPercent / 100,
+      }}
     >
       <Background
         image={backgroundImage}
         gradient={backgroundGradient}
         onImageLoad={() => setBackgroundImageError(false)}
         onImageError={() => setBackgroundImageError(true)}
+        revision={wallpaperRevision}
       />
 
       <button
         type="button"
         onClick={() => {
           setIsTodoOpen(false)
+          setIsBookmarksOpen(false)
           setIsSettingsOpen(true)
         }}
         aria-label="Open settings"
         aria-expanded={isSettingsOpen}
-        className="fixed right-6 top-6 z-30 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 border border-white/10 shadow-2xl text-white/70 hover:text-white hover:bg-white/10 transition-colors duration-200"
+        className="fixed right-6 top-6 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] shadow-2xl text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]"
       >
         <Settings className="h-5 w-5" strokeWidth={1.5} />
       </button>
@@ -77,9 +140,14 @@ export function App() {
           transition={{ type: 'spring', stiffness: 120, damping: 22 }}
           className="mx-auto flex w-full max-w-2xl flex-col items-center"
         >
-          <Clock format={clockFormat} style={clockStyle} />
-          <SearchBar />
-          {showShortcuts && <ShortcutsGrid />}
+          <Clock
+            format={clockFormat}
+            style={clockStyle}
+            showSeconds={showSeconds}
+            glassOpacity={safeGlassPercent}
+          />
+          <SearchBar glassOpacity={safeGlassPercent} />
+          {showShortcuts && <ShortcutsGrid glassOpacity={safeGlassPercent} />}
         </motion.div>
       </main>
 
@@ -88,11 +156,25 @@ export function App() {
       <TodoWidget
         visible={showTodos}
         isOpen={isTodoOpen}
+        glassOpacity={safeGlassPercent}
         onOpen={() => {
           setIsSettingsOpen(false)
+          setIsBookmarksOpen(false)
           setIsTodoOpen(true)
         }}
         onClose={() => setIsTodoOpen(false)}
+      />
+
+      <BookmarksWidget
+        visible={showBookmarks}
+        isOpen={isBookmarksOpen}
+        glassOpacity={safeGlassPercent}
+        onOpen={() => {
+          setIsSettingsOpen(false)
+          setIsTodoOpen(false)
+          setIsBookmarksOpen(true)
+        }}
+        onClose={() => setIsBookmarksOpen(false)}
       />
 
       <SettingsDrawer
@@ -100,8 +182,12 @@ export function App() {
         onClose={closeSettings}
         onOpenChange={(open) => {
           setIsSettingsOpen(open)
-          if (open) setIsTodoOpen(false)
+          if (open) {
+            setIsTodoOpen(false)
+            setIsBookmarksOpen(false)
+          }
         }}
+        onWallpaperChange={handleWallpaperChange}
         backgroundImage={backgroundImage}
         onBackgroundImageChange={setBackgroundImage}
         backgroundImageError={backgroundImageError}
@@ -112,18 +198,24 @@ export function App() {
         onFormatChange={setClockFormat}
         clockStyle={clockStyle}
         onClockStyleChange={setClockStyle}
+        showSeconds={Boolean(showSeconds)}
+        onShowSecondsChange={setShowSeconds}
         showShortcuts={showShortcuts}
         onShowShortcutsChange={setShowShortcuts}
         showAiDock={showAiDock}
         onShowAiDockChange={setShowAiDock}
         accentColor={safeAccentColor}
         onAccentColorChange={setAccentColor}
-        glassOpacity={safeGlassOpacity}
+        glassOpacity={safeGlassPercent}
         onGlassOpacityChange={setGlassOpacity}
         showTodos={showTodos}
         onShowTodosChange={setShowTodos}
         todoNotes={todoNotes}
         onTodoNotesChange={setTodoNotes}
+        showBookmarks={showBookmarks}
+        onShowBookmarksChange={setShowBookmarks}
+        themeMode={safeThemeMode}
+        onThemeModeChange={setThemeMode}
       />
     </div>
   )
