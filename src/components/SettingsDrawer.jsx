@@ -1,6 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+<<<<<<< Updated upstream
 import { Check, Clock as ClockIcon, Image as ImageIcon, LayoutGrid, Palette, X } from 'lucide-react'
+=======
+import { Check, Clock as ClockIcon, Image as ImageIcon, ListTodo, Plus, Trash2, X } from 'lucide-react'
+>>>>>>> Stashed changes
 import { BACKGROUND_PRESETS } from '../constants/background.js'
 
 const GLASS = 'bg-[var(--glass-bg)] border border-white/10 rounded-2xl shadow-2xl'
@@ -70,6 +74,7 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
  * @param {(value: string) => void} props.onBackgroundGradientChange
  * @param {'12h' | '24h'} props.format
  * @param {(value: '12h' | '24h') => void} props.onFormatChange
+<<<<<<< Updated upstream
  * @param {'digital' | 'analog'} props.clockStyle
  * @param {(value: 'digital' | 'analog') => void} props.onClockStyleChange
  * @param {boolean} props.showShortcuts
@@ -83,6 +88,10 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
  * @param {boolean} props.showTodos
  * @param {(value: boolean) => void} props.onShowTodosChange
  * @param {(open: boolean) => void} props.onOpenChange
+=======
+ * @param {{ text: string, completed: boolean }[]} props.todoNotes
+ * @param {(value: { text: string, completed: boolean }[]) => void} props.onTodoNotesChange
+>>>>>>> Stashed changes
  */
 export default function SettingsDrawer({
   isOpen,
@@ -90,10 +99,13 @@ export default function SettingsDrawer({
   onOpenChange,
   backgroundImage,
   onBackgroundImageChange,
+  backgroundImageError,
+  onBackgroundImageErrorDismiss,
   backgroundGradient,
   onBackgroundGradientChange,
   format = '24h',
   onFormatChange,
+<<<<<<< Updated upstream
   clockStyle = 'digital',
   onClockStyleChange,
   showShortcuts = true,
@@ -106,10 +118,32 @@ export default function SettingsDrawer({
   onGlassOpacityChange,
   showTodos = false,
   onShowTodosChange,
+=======
+  todoNotes = [],
+  onTodoNotesChange,
+>>>>>>> Stashed changes
 }) {
+  const [newTodoNote, setNewTodoNote] = useState('')
   const is24Hour = format === '24h'
   const isAnalog = clockStyle === 'analog'
   const hasImage = typeof backgroundImage === 'string' && backgroundImage.trim().length > 0
+  const todoItems = Array.isArray(todoNotes)
+    ? todoNotes.filter(
+        (todo) =>
+          todo &&
+          typeof todo.text === 'string' &&
+          typeof todo.completed === 'boolean',
+      )
+    : []
+
+  const addTodoNote = (event) => {
+    event.preventDefault()
+    const text = newTodoNote.trim()
+    if (!text) return
+
+    onTodoNotesChange?.([...todoItems, { text, completed: false }])
+    setNewTodoNote('')
+  }
 
   // Close on Escape for keyboard users.
   useEffect(() => {
@@ -167,7 +201,7 @@ export default function SettingsDrawer({
         <Section
           icon={ImageIcon}
           title="Background"
-          description="Paste any direct image URL. Leave it empty to use a preset color."
+          description="Paste a direct image URL. Leave it empty to use a preset color."
         >
           <label htmlFor="hometab-bg-url" className="text-xs font-light text-white/60">
             Image URL
@@ -180,14 +214,26 @@ export default function SettingsDrawer({
             autoComplete="off"
             value={backgroundImage}
             placeholder="https://images.unsplash.com/photo-..."
-            onChange={(event) => onBackgroundImageChange?.(event.target.value)}
+            onChange={(event) => {
+              onBackgroundImageErrorDismiss?.()
+              onBackgroundImageChange?.(event.target.value)
+            }}
             className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm font-light text-white placeholder:text-white/30 focus:border-white/30 focus:outline-none transition-colors duration-200"
           />
+
+          {backgroundImageError && (
+            <p role="alert" className="mt-2 text-xs text-red-300">
+              This image could not be loaded. Make sure the URL points directly to an image file.
+            </p>
+          )}
 
           {hasImage && (
             <button
               type="button"
-              onClick={() => onBackgroundImageChange?.('')}
+              onClick={() => {
+                onBackgroundImageErrorDismiss?.()
+                onBackgroundImageChange?.('')
+              }}
               className="mt-2 w-full rounded-xl border border-white/10 px-3 py-2 text-xs font-light text-white/70 hover:text-white hover:bg-white/10 transition-colors duration-200"
             >
               Remove image
@@ -206,6 +252,7 @@ export default function SettingsDrawer({
                   title={preset.label}
                   aria-pressed={isActive}
                   onClick={() => {
+                    onBackgroundImageErrorDismiss?.()
                     onBackgroundGradientChange?.(preset.gradient)
                     onBackgroundImageChange?.('')
                   }}
@@ -333,6 +380,81 @@ export default function SettingsDrawer({
             checked={showAiDock}
             onChange={() => onShowAiDockChange?.(!showAiDock)}
           />
+        </Section>
+
+        <Section
+          icon={ListTodo}
+          title="To-do notes"
+          description="Your list is saved to this browser automatically."
+        >
+          <form onSubmit={addTodoNote} className="flex gap-2">
+            <label htmlFor="hometab-todo-note" className="sr-only">
+              New to-do note
+            </label>
+            <input
+              id="hometab-todo-note"
+              type="text"
+              value={newTodoNote}
+              onChange={(event) => setNewTodoNote(event.target.value)}
+              placeholder="Add a to-do note..."
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm font-light text-white placeholder:text-white/30 focus:border-white/30 focus:outline-none transition-colors duration-200"
+            />
+            <button
+              type="submit"
+              disabled={!newTodoNote.trim()}
+              aria-label="Add to-do note"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-white/70 hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 transition-colors duration-200"
+            >
+              <Plus className="h-4 w-4" strokeWidth={1.5} />
+            </button>
+          </form>
+
+          {todoItems.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {todoItems.map((todo, index) => (
+                <li
+                  key={`${todo.text}-${index}`}
+                  className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2"
+                >
+                  <input
+                    type="checkbox"
+                    checked={todo.completed}
+                    aria-label={`Mark "${todo.text}" as complete`}
+                    onChange={() =>
+                      onTodoNotesChange?.(
+                        todoItems.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, completed: !item.completed } : item,
+                        ),
+                      )
+                    }
+                    className="mt-1 h-4 w-4 shrink-0 accent-indigo-400"
+                  />
+                  <span
+                    className={`min-w-0 flex-1 break-words text-sm ${
+                      todo.completed ? 'text-white/40 line-through' : 'text-white/80'
+                    }`}
+                  >
+                    {todo.text}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Delete "${todo.text}"`}
+                    onClick={() =>
+                      onTodoNotesChange?.(todoItems.filter((_, itemIndex) => itemIndex !== index))
+                    }
+                    className="shrink-0 rounded-lg p-1 text-white/40 hover:bg-white/10 hover:text-white transition-colors duration-200"
+                  >
+                    <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 flex items-center gap-2 text-xs text-white/40">
+              <Check className="h-3.5 w-3.5" strokeWidth={1.5} />
+              No to-do notes yet.
+            </p>
+          )}
         </Section>
       </motion.aside>
     </>
