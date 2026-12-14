@@ -6,7 +6,7 @@ HomeTab replaces your new tab with one calm page: a clock, a search pill, your s
 
 No account. No analytics. No server. Your data stays in your browser.
 
-> **Screenshot:** add a picture of the new tab to `../Images/` and link it here once the page is final.
+> **Version 1.0.0**, the first stable release.
 
 ---
 
@@ -22,7 +22,7 @@ No account. No analytics. No server. Your data stays in your browser.
 
 ### Local Doc Preview (100% offline)
 
-One file button in the bottom-left corner opens the file viewer. Drop a file in the viewer, or click to pick one.
+One file button in the bottom-left corner opens the file viewer. Drop a file anywhere on the page, drop it in the viewer, or click to pick one. You can also paste a direct PDF or image link and press **Preview**.
 
 | File type | What you see |
 | --- | --- |
@@ -35,10 +35,27 @@ One file button in the bottom-left corner opens the file viewer. Drop a file in 
 | MP4, WebM | A video player |
 | TXT, MD, JSON, JS, TS, CSS, HTML, XML, LOG | The text, with a **Copy Text** button |
 
-- Every preview is decoded on your device with the browser File API. No file is uploaded.
-- The viewer makes no network request. It works offline.
+- **Drop anywhere.** Drag a file onto any part of the page. A frosted overlay says "Drop file anywhere to preview", and the viewer opens with that file when you let go. A drag of the clock or of text is never affected.
+- **Direct link preview.** Paste a PDF or image link in the empty viewer and press **Preview**. The browser loads the link from that site. HomeTab stores no link and keeps no copy.
+- Every local preview is decoded on your device with the browser File API. No file is uploaded.
+- The viewer makes no network request for a local file. It works offline.
 - A file that cannot be shown gets a short message with its name, size and type.
 - The viewer is loaded on demand, so the new-tab page does not carry its code until you open it.
+
+### Focus Timer and Scratchpad
+
+One timer button in the bottom-left pill opens a compact frosted panel with two pill tabs.
+
+- **Focus Timer.** A 25-minute Focus preset and a 5-minute Break preset. **Start**, **Pause** and **Reset** are pill buttons.
+- **Live tab title.** While the timer runs, the tab title shows the countdown, for example `24:59 • Focus`. It goes back to `New Tab` when you pause or reset.
+- **Scratchpad.** A small textarea that saves on every keystroke under the `scratchpad` key, with **Copy** and **Clear** buttons.
+- Both tools stay on your device. The timer keeps no stored key, so a reload returns it to 25:00.
+
+### Graceful error screen
+
+- An error boundary wraps the whole page. A runtime crash shows a Material You panel instead of a blank tab.
+- **Reload Dashboard** reloads the page. **Reset Corrupted Settings** removes the stored settings that may have caused the crash, then reloads.
+- The boundary uses only the `--md-*` theme variables, so it is readable in both themes.
 
 ### Wallpaper uploader (IndexedDB)
 
@@ -115,7 +132,7 @@ One file button in the bottom-left corner opens the file viewer. Drop a file in 
 ### Private by design
 
 - No account, no analytics, no tracking, no remote config.
-- Permissions are only `bookmarks`, `sessions` and `tabs`. No host permission, no content script.
+- Permissions are only `bookmarks` and `sessions`. No host permission, no content script.
 - Read the full policy in [`PRIVACY.md`](PRIVACY.md).
 
 ---
@@ -131,6 +148,7 @@ One file button in the bottom-left corner opens the file viewer. Drop a file in 
 | Icons | Lucide React |
 | Drop targets | react-dropzone |
 | File preview | docx-preview, xlsx, jszip |
+| Crash guard | React error boundary in `src/components/ErrorBoundary.jsx` |
 | Settings storage | `localStorage` through a `useLocalStorage` hook |
 | Wallpaper storage | IndexedDB (`HomeTabDB`) |
 | Extension | Chrome Manifest V3 |
@@ -187,7 +205,7 @@ npm run preview   # Serve the built files locally
 | --- | --- |
 | Top right | Settings, Bookmarks, and the Quick Apps grid |
 | Bottom right | AI speed dial button |
-| Bottom left | File viewer, then the Zen Mode toggle |
+| Bottom left | File viewer, focus timer and scratchpad, then the Zen Mode toggle |
 | Under the clock | Weather pill; the search field and the shortcuts sit below it |
 | Settings drawer | Theme, accent, glass opacity, wallpaper, clock, widgets, shortcuts, AI tools, backup and restore |
 
@@ -207,10 +225,12 @@ hometab/
 │   ├── manifest.json       # MV3 manifest and new-tab override
 │   └── favicon.svg
 ├── src/
-│   ├── components/         # Clock, SearchBar, widgets, FileViewerModal
+│   ├── components/         # Clock, SearchBar, widgets, FileViewerModal,
+│   │                       # FocusToolsPopover, ErrorBoundary
 │   ├── constants/          # Default links and background presets
 │   ├── hooks/              # useLocalStorage
 │   ├── utils/              # links, IndexedDB wallpapers, image resize
+│   ├── main.jsx            # Mounts App inside ErrorBoundary
 │   ├── App.jsx             # Page layout and settings state
 │   └── index.css           # Tailwind, MD3 tokens, .m3-glass
 ├── index.html
@@ -223,13 +243,14 @@ hometab/
 
 | Data | Where it lives | Leaves the device? |
 | --- | --- | --- |
-| Settings, tasks, links | `localStorage` | No |
+| Settings, tasks, links, scratchpad | `localStorage` | No |
 | Wallpaper image | IndexedDB `HomeTabDB` | No |
 | Files you preview | Page memory only | No |
 | Chrome bookmarks | Chrome, read-only in the panel | No |
 | Recently closed tabs | Chrome sessions API, read-only | No |
 | Weather | Not stored | Coordinates go to Open-Meteo |
 | Search text | Not stored | Goes to the engine you picked |
+| A PDF or image link you preview | Not stored | The browser loads it from the site you typed |
 
 ---
 

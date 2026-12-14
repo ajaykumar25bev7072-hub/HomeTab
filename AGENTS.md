@@ -6,10 +6,10 @@ This file is the contract for every human or AI agent that changes HomeTab. Read
 
 ## 1. What HomeTab is
 
-HomeTab is a Chrome new-tab replacement. It shows a clock, a search pill, shortcuts, a to-do list, bookmarks, a weather pill, a local file viewer and an AI speed dial on one page.
+HomeTab is a Chrome new-tab replacement. It shows a clock, a search pill, shortcuts, a to-do list, bookmarks, a weather pill, a local file viewer, a focus timer with a scratchpad and an AI speed dial on one page. A dropped file opens the viewer from any place on the page, and an error boundary catches a crash.
 
 - The app lives in the `hometab/` folder. The docs (`AGENTS.md`, `README.md`, `PRIVACY.md`, `CONTRIBUTING.md`) sit at the top of that folder.
-- The Chrome manifest is `hometab/public/manifest.json` (Manifest V3, version `1.0.0`).
+- The Chrome manifest is `hometab/public/manifest.json` (Manifest V3, version `1.0.0`). It asks for `bookmarks` and `sessions` only.
 - There are no user accounts, no backend and no network calls except the ones listed in `PRIVACY.md`.
 
 ---
@@ -62,8 +62,9 @@ hometab/
 │   ├── manifest.json           # MV3, newtab override, permissions
 │   └── favicon.svg
 └── src/
-    ├── main.jsx                # createRoot + StrictMode
-    ├── App.jsx                 # Page layout, settings state, global keys
+    ├── main.jsx                # createRoot + StrictMode + ErrorBoundary
+    ├── App.jsx                 # Page layout, settings state, global keys,
+    │                           # window file-drop overlay
     ├── index.css               # Tailwind import, MD tokens, .m3-glass
     ├── components/             # One component per file
     ├── constants/              # default links, background presets
@@ -73,6 +74,7 @@ hometab/
 
 Layering rules:
 
+- `main.jsx` wraps `<App />` in `ErrorBoundary`. Do not remove the boundary: a crash must never show a blank tab.
 - `App.jsx` owns the page layout and the settings values. Widgets receive props.
 - Widgets read and write their own lists through `useLocalStorage`.
 - Only one floating panel is open at a time. `App.jsx` closes the others when one opens.
@@ -116,7 +118,9 @@ const [themeMode, setThemeMode] = useLocalStorage('themeMode', 'dark')
 
 ### 5.3 Stored keys
 
-`shortcuts`, `aiTools`, `bookmarks`, `todos`, `themeMode`, `accentColor`, `glassOpacity`, `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`, `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`, `searchEngine`, `backgroundGradient`, `backgroundImage`.
+`shortcuts`, `aiTools`, `bookmarks`, `todos`, `themeMode`, `accentColor`, `glassOpacity`, `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`, `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`, `searchEngine`, `backgroundGradient`, `backgroundImage`, `scratchpad`.
+
+The Focus Timer in `FocusToolsPopover.jsx` keeps no key. It holds its countdown in page memory, so a reload returns it to 25:00.
 
 To add a key to the JSON backup, add it to `BACKUP_KEYS` in `SettingsDrawer.jsx`. The import path restores only the keys in that list.
 
@@ -129,6 +133,17 @@ To add a key to the JSON backup, add it to `BACKUP_KEYS` in `SettingsDrawer.jsx`
 - A long read can finish after the user picks another file. Keep the `processingIdRef` guard and check it before every `setState`.
 - Never add a request to a preview path. The viewer must work with the network off.
 - The modal is a `.m3-glass` panel with `rounded-[28px]`. Do not put a solid `bg-*` class on the same element.
+- A file dropped anywhere on the window arrives through the `initialFile` prop. The window listeners in `App.jsx` act only when `event.dataTransfer.types` includes `Files`, so a widget or text drag is never caught. Keep that check.
+- A pasted PDF or image link is loaded by the browser from the host in the link. The viewer sends no request of its own, and it stores no link.
+
+### 5.5 Focus tools
+
+`src/components/FocusToolsPopover.jsx` holds the Focus Timer and the Scratchpad in one popover.
+
+- The timer counts from a target time in `endAtRef`, not from a tick counter, so a slow frame cannot make it drift.
+- The countdown writes `document.title` as `mm:ss • Focus` (or `• Break`) while it runs, and sets `New Tab` when it pauses, resets or unmounts.
+- The scratchpad is the only stored value. It uses `useLocalStorage('scratchpad', '')`, so it saves on every keystroke.
+- Do not move timer state into `localStorage`. A countdown is not a setting.
 
 ---
 
@@ -188,7 +203,7 @@ Code habits that keep the gate green:
 ## 9. Constraints
 
 - Do not change the files in `hometab/public/` without checking the manifest and the Chrome Web Store rules.
-- The manifest asks for `tabs`, `bookmarks` and `sessions` only. Do not add `host_permissions`, a `background` service worker or a `content_scripts` entry without a written reason, because a new host permission delays the store review.
+- The manifest asks for `bookmarks` and `sessions` only. Do not add `tabs`, `host_permissions`, a `background` service worker or a `content_scripts` entry without a written reason, because a new host permission delays the store review.
 - Do not add analytics, telemetry, remote config or a tracking pixel.
 - Do not send stored data anywhere. There is no sync.
 - Keep the page usable when every optional API is missing: no `chrome.*`, no IndexedDB, no geolocation, no network. The page must render and the widgets must degrade to a clear message or a hidden state.

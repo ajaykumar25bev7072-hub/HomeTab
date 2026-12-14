@@ -33,7 +33,9 @@ HomeTab saves your settings under plain keys, for example:
 - `themeMode`, `accentColor`, `glassOpacity`
 - `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`
 - `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`
-- `searchEngine`, `backgroundGradient`, `backgroundImage`
+- `scratchpad`, `searchEngine`, `backgroundGradient`, `backgroundImage`
+
+The Focus Timer keeps no key. It holds its state in page memory only, so a reload resets it to 25:00.
 
 Each value is a JSON string. You can read or delete these keys in your browser DevTools at any time. Clearing the site data removes them.
 
@@ -47,7 +49,7 @@ One custom wallpaper image can be stored in the IndexedDB database `HomeTabDB`, 
 
 ### 2.3 Local Doc Preview
 
-The file viewer reads a file only when you drop it in the viewer or pick it with the file picker. All decoding happens in the page, with the browser File API and three bundled libraries.
+The file viewer reads a file only when you drop it anywhere on the page, drop it in the viewer, pick it with the file picker, or paste a direct PDF or image link. All decoding happens in the page, with the browser File API and three bundled libraries.
 
 | File type | How it is read |
 | --- | --- |
@@ -62,6 +64,8 @@ Important points:
 
 - No file is uploaded, stored or copied to another place. The file stays in browser memory.
 - The blob URL is released when you close the viewer or open another file.
+- A file you drop anywhere on the page opens the same viewer with that file. The page shows one overlay while you drag, and it reads no file until you let go.
+- A direct PDF or image link is loaded by the browser from the site you typed. That site sees the request, as it would in any tab. HomeTab keeps no copy of the file and stores no link.
 - No file name, file content or file size leaves the page.
 - `docx-preview`, `xlsx` and `jszip` are bundled with the extension. They make no network request.
 
@@ -75,13 +79,14 @@ Important points:
 
 ## 3. Chrome permissions
 
-`public/manifest.json` requests three permissions. HomeTab asks for no host permission and runs no content script.
+`public/manifest.json` requests two permissions. HomeTab asks for no host permission and runs no content script.
 
 | Permission | Why HomeTab needs it |
 | --- | --- |
 | `bookmarks` | Shows your real Chrome bookmarks in the Bookmarks panel and updates the list when a bookmark changes. |
 | `sessions` | Shows your recently closed tabs in the panel, so you can open one again. |
-| `tabs` | Kept for the next release. HomeTab does not read tab titles, tab addresses or history with it today. |
+
+There is no `tabs` permission. HomeTab does not read your tab titles, tab addresses or your browsing history.
 
 There are no other permissions. HomeTab does not request `history`, `cookies`, `downloads`, `webRequest`, `identity` or access to any web page.
 
@@ -96,6 +101,7 @@ HomeTab works with no network. These requests are the only ones it can make, and
 | Service | When it is called | What is sent | Provider |
 | --- | --- | --- | --- |
 | Your search engine | You submit a search | Your search text | Google, Bing, DuckDuckGo or Brave, as you picked |
+| A link you paste in the file viewer | You press **Preview** on a PDF or image link | A file request to the site you typed | The site you picked |
 | Google favicon service | A site icon is shown | The site hostname only, as `https://www.google.com/s2/favicons?domain=<host>` | Google |
 | Open-Meteo | The weather pill loads | A latitude and longitude, and a request for the current temperature and weather code | Open-Meteo |
 | Google Fonts | The page loads | A request for the Google Sans Flex font file | Google |
@@ -105,7 +111,7 @@ Notes:
 - The search engine receives the query only when you press Enter. HomeTab never types for you.
 - The favicon request carries no cookie value from HomeTab and sets `referrerPolicy="no-referrer"`. Google can still see the hostname of the site whose icon is fetched, and your IP address.
 - The weather pill asks for your location only after you click **Enable Weather**, or when you have already allowed location for the page. If you deny it, HomeTab uses a fixed default city. Coordinates go to Open-Meteo only; they are not stored on a HomeTab server, because there is none.
-- The file viewer makes no request. Every preview is decoded on your device.
+- The file viewer makes no request for a local file. Every local preview is decoded on your device. A link you paste is different: the browser loads it from the site you typed, and that site sees your IP address.
 - These providers have their own privacy policies. HomeTab does not control them.
 
 To stop all of these requests, block network access for the extension in your browser, or build HomeTab with the weather pill and the favicon service removed.
