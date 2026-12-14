@@ -1,7 +1,7 @@
 import React, { Suspense } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Eye, EyeOff, FolderOpen, Settings } from 'lucide-react'
+import { Eye, EyeOff, FolderOpen, Settings, Timer } from 'lucide-react'
 import Background from './components/Background.jsx'
 import Clock from './components/Clock.jsx'
 import SearchBar from './components/SearchBar.jsx'
@@ -11,6 +11,7 @@ import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
 import QuickAppsMenu from './components/QuickAppsMenu.jsx'
+import FocusToolsPopover from './components/FocusToolsPopover.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
 
@@ -85,6 +86,7 @@ export function App() {
   const [isTodoOpen, setIsTodoOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
+  const [isFocusToolsOpen, setIsFocusToolsOpen] = useState(false)
   const [isFileViewerOpen, setIsFileViewerOpen] = useState(false)
   const [viewerFile, setViewerFile] = useState(null)
   const [isFileDragging, setIsFileDragging] = useState(false)
@@ -153,6 +155,7 @@ export function App() {
         setIsTodoOpen(false)
         setIsBookmarksOpen(false)
         setIsQuickAppsOpen(false)
+        setIsFocusToolsOpen(false)
       }
     }
 
@@ -250,6 +253,7 @@ export function App() {
           setIsTodoOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
+          setIsFocusToolsOpen(false)
           setIsSettingsOpen(true)
         }}
         aria-label="Open settings"
@@ -263,12 +267,33 @@ export function App() {
         {!zenMode && (
           <button
             type="button"
-            onClick={() => setIsFileViewerOpen(true)}
+            onClick={() => {
+              setIsFocusToolsOpen(false)
+              setIsFileViewerOpen(true)
+            }}
             aria-label="Open file viewer"
             title="File viewer"
             className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
           >
             <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
+        {!zenMode && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsSettingsOpen(false)
+              setIsTodoOpen(false)
+              setIsBookmarksOpen(false)
+              setIsQuickAppsOpen(false)
+              setIsFocusToolsOpen((current) => !current)
+            }}
+            aria-label={isFocusToolsOpen ? 'Close focus tools' : 'Open focus tools'}
+            aria-expanded={isFocusToolsOpen}
+            title="Focus timer and scratchpad"
+            className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+          >
+            <Timer className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </button>
         )}
         <button
@@ -362,6 +387,7 @@ export function App() {
           setIsSettingsOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
+          setIsFocusToolsOpen(false)
           setIsTodoOpen(true)
         }}
         onClose={() => setIsTodoOpen(false)}
@@ -375,9 +401,23 @@ export function App() {
           setIsSettingsOpen(false)
           setIsTodoOpen(false)
           setIsQuickAppsOpen(false)
+          setIsFocusToolsOpen(false)
           setIsBookmarksOpen(true)
         }}
         onClose={() => setIsBookmarksOpen(false)}
+      />
+
+      <FocusToolsPopover
+        isOpen={isFocusToolsOpen && !zenMode}
+        onOpenChange={(open) => {
+          setIsFocusToolsOpen(open)
+          if (open) {
+            setIsSettingsOpen(false)
+            setIsTodoOpen(false)
+            setIsBookmarksOpen(false)
+            setIsQuickAppsOpen(false)
+          }
+        }}
       />
 
       <QuickAppsMenu
@@ -389,6 +429,7 @@ export function App() {
             setIsSettingsOpen(false)
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
+            setIsFocusToolsOpen(false)
           }
         }}
       />
@@ -402,6 +443,7 @@ export function App() {
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
             setIsQuickAppsOpen(false)
+            setIsFocusToolsOpen(false)
           }
         }}
         onWallpaperChange={handleWallpaperChange}
