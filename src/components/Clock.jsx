@@ -1,13 +1,8 @@
-<<<<<<< Updated upstream
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
 import AnalogClock from './AnalogClock.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
-=======
-import { useEffect, useMemo, useState } from 'react'
-import { motion } from 'framer-motion'
 import WeatherBar from './WeatherBar.jsx'
->>>>>>> Stashed changes
 
 /**
  * Greeting windows per PRD §4.2:
@@ -141,12 +136,8 @@ export default function Clock({ format = '24h', style = 'digital' }) {
       )}
 
       <p className="mt-4 text-lg opacity-70">{date}</p>
-<<<<<<< Updated upstream
-    </div>
-=======
 
       <WeatherBar />
-    </motion.div>
->>>>>>> Stashed changes
+    </div>
   )
 }

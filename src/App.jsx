@@ -28,7 +28,6 @@ export function App() {
     DEFAULT_GRADIENT,
   )
   const [clockFormat, setClockFormat] = useLocalStorage('clockFormat', '24h')
-<<<<<<< Updated upstream
   const [clockStyle, setClockStyle] = useLocalStorage('clockStyle', 'digital')
   const [showShortcuts, setShowShortcuts] = useLocalStorage('showShortcuts', true)
   const [showAiDock, setShowAiDock] = useLocalStorage('showAiDock', true)
@@ -42,28 +41,21 @@ export function App() {
   const safeGlassOpacity = Number.isFinite(parsedGlassOpacity)
     ? Math.min(0.3, Math.max(0.05, parsedGlassOpacity))
     : 0.1
-=======
   const [todoNotes, setTodoNotes] = useLocalStorage('todoNotes', [])
->>>>>>> Stashed changes
 
   const closeSettings = useCallback(() => setIsSettingsOpen(false), [])
 
   return (
-<<<<<<< Updated upstream
     <div
       className={`relative min-h-screen w-full overflow-hidden bg-gray-950 text-white font-light theme-${safeAccentColor}`}
       style={{ '--glass-opacity': safeGlassOpacity }}
     >
-      <Background image={backgroundImage} gradient={backgroundGradient} />
-=======
-    <div className="relative min-h-screen w-full overflow-hidden bg-gray-950 text-white font-light">
       <Background
         image={backgroundImage}
         gradient={backgroundGradient}
         onImageLoad={() => setBackgroundImageError(false)}
         onImageError={() => setBackgroundImageError(true)}
       />
->>>>>>> Stashed changes
 
       <button
         type="button"
@@ -118,7 +110,6 @@ export function App() {
         onBackgroundGradientChange={setBackgroundGradient}
         format={clockFormat}
         onFormatChange={setClockFormat}
-<<<<<<< Updated upstream
         clockStyle={clockStyle}
         onClockStyleChange={setClockStyle}
         showShortcuts={showShortcuts}
@@ -131,10 +122,8 @@ export function App() {
         onGlassOpacityChange={setGlassOpacity}
         showTodos={showTodos}
         onShowTodosChange={setShowTodos}
-=======
         todoNotes={todoNotes}
         onTodoNotesChange={setTodoNotes}
->>>>>>> Stashed changes
       />
     </div>
   )

@@ -1,10 +1,4 @@
 import { DEFAULT_GRADIENT } from '../constants/background.js'
-<<<<<<< Updated upstream
-
-export default function Background({ image = '', gradient = DEFAULT_GRADIENT }) {
-  const hasImage = typeof image === 'string' && image.trim().length > 0
-=======
->>>>>>> Stashed changes
 
 export default function Background({ image = '', gradient = DEFAULT_GRADIENT, onImageError, onImageLoad }) {
   const hasImage = typeof image === 'string' && image.trim().length > 0

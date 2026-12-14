@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-<<<<<<< Updated upstream
-import { Check, Clock as ClockIcon, Image as ImageIcon, LayoutGrid, Palette, X } from 'lucide-react'
-=======
 import { Check, Clock as ClockIcon, Image as ImageIcon, ListTodo, Plus, Trash2, X } from 'lucide-react'
->>>>>>> Stashed changes
+import { LayoutGrid, Palette } from 'lucide-react'
 import { BACKGROUND_PRESETS } from '../constants/background.js'
 
 const GLASS = 'bg-[var(--glass-bg)] border border-white/10 rounded-2xl shadow-2xl'
@@ -74,7 +71,6 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
  * @param {(value: string) => void} props.onBackgroundGradientChange
  * @param {'12h' | '24h'} props.format
  * @param {(value: '12h' | '24h') => void} props.onFormatChange
-<<<<<<< Updated upstream
  * @param {'digital' | 'analog'} props.clockStyle
  * @param {(value: 'digital' | 'analog') => void} props.onClockStyleChange
  * @param {boolean} props.showShortcuts
@@ -88,10 +84,8 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
  * @param {boolean} props.showTodos
  * @param {(value: boolean) => void} props.onShowTodosChange
  * @param {(open: boolean) => void} props.onOpenChange
-=======
  * @param {{ text: string, completed: boolean }[]} props.todoNotes
  * @param {(value: { text: string, completed: boolean }[]) => void} props.onTodoNotesChange
->>>>>>> Stashed changes
  */
 export default function SettingsDrawer({
   isOpen,
@@ -105,7 +99,6 @@ export default function SettingsDrawer({
   onBackgroundGradientChange,
   format = '24h',
   onFormatChange,
-<<<<<<< Updated upstream
   clockStyle = 'digital',
   onClockStyleChange,
   showShortcuts = true,
@@ -118,10 +111,8 @@ export default function SettingsDrawer({
   onGlassOpacityChange,
   showTodos = false,
   onShowTodosChange,
-=======
   todoNotes = [],
   onTodoNotesChange,
->>>>>>> Stashed changes
 }) {
   const [newTodoNote, setNewTodoNote] = useState('')
   const is24Hour = format === '24h'
