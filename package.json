@@ -3,20 +3,23 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-     "scripts": {
-     "dev": "vite",
-     "build": "vite build",
-     "lint": "eslint .",
-     "preview": "vite preview",
-     "predeploy": "npm run build",
-     "deploy": "gh-pages -d dist"
-   },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist"
+  },
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "framer-motion": "^14.3.0",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.59.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-dropzone": "^20.2.1"
+    "react-dropzone": "^20.2.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
