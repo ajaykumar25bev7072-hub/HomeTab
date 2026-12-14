@@ -11,7 +11,6 @@ import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
 import QuickAppsMenu from './components/QuickAppsMenu.jsx'
 import TicTacToeWidget from './components/TicTacToeWidget.jsx'
-import MusicBar from './components/MusicBar.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
 
@@ -177,8 +176,6 @@ export function App() {
         onImageError={() => setBackgroundImageError(true)}
         revision={wallpaperRevision}
       />
-
-      <MusicBar />
 
       <button
         type="button"
