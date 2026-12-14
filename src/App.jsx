@@ -9,6 +9,7 @@ import AIDock from './components/AIDock.jsx'
 import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
+import MusicBar from './components/MusicBar.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
 
@@ -118,6 +119,8 @@ export function App() {
         onImageError={() => setBackgroundImageError(true)}
         revision={wallpaperRevision}
       />
+
+      <MusicBar />
 
       <button
         type="button"
