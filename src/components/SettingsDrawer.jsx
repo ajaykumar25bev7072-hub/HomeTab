@@ -31,6 +31,15 @@ const CARD =
 const DIVIDER = 'my-4 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]'
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
 
+/** Five curated Material You accents, shown next to the hex picker. */
+const ACCENT_SWATCHES = [
+  { name: 'Ocean', value: '#3b82f6' },
+  { name: 'Sage', value: '#10b981' },
+  { name: 'Lavender', value: '#8b5cf6' },
+  { name: 'Terracotta', value: '#f97316' },
+  { name: 'Rose', value: '#ec4899' },
+]
+
 /** Every stored setting that a backup carries. */
 const BACKUP_KEYS = [
   'shortcuts',
@@ -737,6 +746,43 @@ export default function SettingsDrawer({
                 {safeAccentColor}
               </label>
             </div>
+
+            <p className="mt-5 text-xs font-normal text-[var(--md-on-surface-variant)]">
+              Material You palettes
+            </p>
+            <div
+              role="group"
+              aria-label="Material You accent palettes"
+              className="mt-2 flex items-center gap-2"
+            >
+              {ACCENT_SWATCHES.map((swatch) => {
+                const isActive = safeAccentColor === swatch.value
+
+                return (
+                  <button
+                    key={swatch.value}
+                    type="button"
+                    onClick={() => onAccentColorChange?.(swatch.value)}
+                    aria-label={`${swatch.name} accent`}
+                    aria-pressed={isActive}
+                    title={swatch.name}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-transform duration-200 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)] ${
+                      isActive
+                        ? 'border-[var(--md-on-surface)]'
+                        : 'border-transparent'
+                    }`}
+                    style={{ backgroundColor: swatch.value }}
+                  >
+                    {isActive && (
+                      <Check className="h-4 w-4 text-white" strokeWidth={3} aria-hidden="true" />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">
+              Tap a palette chip, or pick any hex code with the round swatch.
+            </p>
           </div>
 
           <div className="my-5 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]" />

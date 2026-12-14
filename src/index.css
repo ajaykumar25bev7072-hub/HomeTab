@@ -151,26 +151,29 @@ a:active {
  * 6. Theme-aware glass surface.
  *
  * The transparency slider (--glass-opacity) is a fraction from 0 to 1.
- * Dark mode keeps a 45% floor, so the surface never fades away.
- * Light mode keeps a 75% floor, so a white card over a dark wallpaper never
- * turns muddy grey. Both rules live outside @layer, so no utility class can
- * override them by accident.
+ * The full 0.05 to 0.96 range is used in both themes, so the slider moves the
+ * surface smoothly from almost clear to almost solid.
+ * Text keeps a soft shadow in dark mode, so it stays readable on a clear card.
+ * Both rules live outside @layer, so no utility class can override them.
  */
 .m3-glass {
   background-color: color-mix(
     in srgb,
-    var(--md-surface-container) calc(clamp(0.45, var(--glass-opacity), 0.94) * 100%),
+    var(--md-surface-container) calc(clamp(0.05, var(--glass-opacity), 0.96) * 100%),
     transparent
   );
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid color-mix(in srgb, var(--md-on-surface) 14%, transparent);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="light"] .m3-glass {
   background-color: color-mix(
     in srgb,
-    var(--md-surface-container) calc(clamp(0.75, var(--glass-opacity), 0.96) * 100%),
+    var(--md-surface-container) calc(clamp(0.05, var(--glass-opacity), 0.96) * 100%),
     transparent
   );
+  /* Dark text on a light card needs no shadow. */
+  text-shadow: none;
 }

@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Globe, LayoutGrid } from 'lucide-react'
-import { getBrandIcon } from '../utils/brandIcons.jsx'
+import { LayoutGrid } from 'lucide-react'
+import FaviconBadge from './FaviconBadge.jsx'
 
 /** Same spring as the other Material You popovers. */
 const SPRING = { type: 'spring', stiffness: 320, damping: 24 }
 
-/** Nine essential apps with their real names and brand hosts. */
+/** Nine essential apps with their real names and hosts. */
 const QUICK_APPS = [
   { title: 'Gmail', url: 'https://mail.google.com' },
   { title: 'Drive', url: 'https://drive.google.com' },
@@ -23,8 +23,8 @@ const QUICK_APPS = [
  * Quick Apps launcher, in the top-right header next to Bookmarks and Settings.
  *
  * The button opens a frosted Material You popover with a 3×3 grid of apps.
- * Each app uses a monochrome brand silhouette inside a tonal circle badge.
- * A tile navigates in the current tab, because HomeTab already is a tab.
+ * Each app shows its real favicon inside a tonal circle that follows the
+ * user's accent hex. A tile navigates in the current tab.
  *
  * @param {object} props
  * @param {boolean} [props.visible] - show the button at all (hidden in Zen mode)
@@ -92,28 +92,27 @@ export default function QuickAppsMenu({ visible = true, isOpen = false, onOpenCh
             </p>
 
             <div className="grid grid-cols-3 gap-2">
-              {QUICK_APPS.map(({ title, url }, index) => {
-                const BrandIcon = getBrandIcon(url) ?? Globe
-
-                return (
-                  <motion.a
-                    key={title}
-                    role="menuitem"
-                    href={url}
-                    initial={{ opacity: 0, y: -6, scale: 0.92 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ ...SPRING, delay: index * 0.02 }}
-                    className="group flex flex-col items-center gap-2 rounded-2xl px-1 py-2 text-[var(--md-on-surface)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] transition-transform duration-200 group-hover:scale-105">
-                      <BrandIcon className="h-6 w-6" />
-                    </span>
-                    <span className="max-w-full truncate text-[10px] font-medium text-[var(--md-on-surface-variant)]">
-                      {title}
-                    </span>
-                  </motion.a>
-                )
-              })}
+              {QUICK_APPS.map(({ title, url }, index) => (
+                <motion.a
+                  key={title}
+                  role="menuitem"
+                  href={url}
+                  aria-label={title}
+                  initial={{ opacity: 0, y: -6, scale: 0.92 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ ...SPRING, delay: index * 0.02 }}
+                  className="group flex flex-col items-center gap-2 rounded-2xl px-1 py-2 text-[var(--md-on-surface)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+                >
+                  <FaviconBadge
+                    url={url}
+                    size="md"
+                    className="transition-transform duration-200 group-hover:scale-105"
+                  />
+                  <span className="max-w-full truncate text-[10px] font-medium text-[var(--md-on-surface-variant)]">
+                    {title}
+                  </span>
+                </motion.a>
+              ))}
             </div>
           </motion.div>
         )}
