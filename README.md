@@ -1,12 +1,12 @@
 # HomeTab
 
-**A Material You new-tab page for Chrome. Local-first, private, and fast.**
+**A Material You new-tab page for Chrome, with a local file viewer.**
 
-HomeTab replaces your new tab with one calm page: a clock, a search pill, your shortcuts, your tasks, your bookmarks, the weather and a speed dial for AI tools. You pick one accent color, and every surface follows it.
+HomeTab replaces your new tab with one calm page: a clock, a search pill, your shortcuts, your tasks, your bookmarks and the weather. A file button opens a local document preview. You pick one accent color, and every surface follows it.
 
 No account. No analytics. No server. Your data stays in your browser.
 
-> **Screenshot:** add a picture of the new tab to `Images/` and link it here once the page is final.
+> **Screenshot:** add a picture of the new tab to `../Images/` and link it here once the page is final.
 
 ---
 
@@ -19,6 +19,26 @@ No account. No analytics. No server. Your data stays in your browser.
 - **Glass surfaces.** One `.m3-glass` utility gives every card the same frosted surface. The opacity slider moves it from 5% to 96%.
 - **M3 shapes.** Cards and panels use the 28px corner. Buttons, tabs, rows and pills are full circles.
 - **Google Sans Flex.** The page uses the Material typography family.
+
+### Local Doc Preview (100% offline)
+
+One file button in the bottom-left corner opens the file viewer. Drop a file in the viewer, or click to pick one.
+
+| File type | What you see |
+| --- | --- |
+| PDF | The full document, page by page |
+| DOCX | The formatted document, by `docx-preview` |
+| XLSX, XLS, CSV | A table, with one tab per sheet |
+| PPTX | The text of each slide, with Previous and Next |
+| PNG, JPEG, GIF, WebP, SVG | The image |
+| MP3, WAV, OGG | An audio player |
+| MP4, WebM | A video player |
+| TXT, MD, JSON, JS, TS, CSS, HTML, XML, LOG | The text, with a **Copy Text** button |
+
+- Every preview is decoded on your device with the browser File API. No file is uploaded.
+- The viewer makes no network request. It works offline.
+- A file that cannot be shown gets a short message with its name, size and type.
+- The viewer is loaded on demand, so the new-tab page does not carry its code until you open it.
 
 ### Wallpaper uploader (IndexedDB)
 
@@ -72,15 +92,8 @@ No account. No analytics. No server. Your data stays in your browser.
 
 ### Zen Mode
 
-- One click hides the search pill, the shortcuts, the widgets and the AI button, and leaves the clock and the wallpaper.
+- One click hides the search pill, the shortcuts, the widgets, the file button and the AI button, and leaves the clock and the wallpaper.
 - The same click brings everything back.
-
-### Music bar
-
-- Shows the title, artist, artwork and progress of the media that plays in another tab.
-- Play, pause, next and previous work from the new tab.
-- The bar can be dragged, and its position is remembered.
-- It reads media state through a Manifest V3 service worker and a content script. With no media playing, it stays quiet.
 
 ### Keyboard shortcuts
 
@@ -88,7 +101,7 @@ No account. No analytics. No server. Your data stays in your browser.
 | --- | --- |
 | `/` | Focus the search field |
 | `Ctrl` + `K` (or `Cmd` + `K`) | Focus the search field |
-| `Escape` | Close the open panel, or leave the field |
+| `Escape` | Close the open panel or the file viewer, or leave the field |
 
 `/` and `Ctrl` + `K` do nothing while you type in a field or while a panel is open. In Zen Mode, the search key leaves Zen Mode first and then focuses the field.
 
@@ -99,16 +112,10 @@ No account. No analytics. No server. Your data stays in your browser.
 - A file that is not JSON, or holds no HomeTab setting, is rejected with a short message.
 - The wallpaper stays on the device and is not part of the backup.
 
-### Universal offline file viewer
-
-- Choose a file on your computer and HomeTab opens a preview in the page. Nothing is uploaded.
-- File reads use the browser File API, so they work with no network.
-- The current build previews the files that HomeTab itself accepts: a wallpaper image for the uploader and a JSON backup for the restore step.
-
 ### Private by design
 
 - No account, no analytics, no tracking, no remote config.
-- Permissions are limited to `bookmarks`, `sessions` and `tabs`, plus a host permission for the music player.
+- Permissions are only `bookmarks`, `sessions` and `tabs`. No host permission, no content script.
 - Read the full policy in [`PRIVACY.md`](PRIVACY.md).
 
 ---
@@ -123,6 +130,7 @@ No account. No analytics. No server. Your data stays in your browser.
 | Animation | Framer Motion 14 |
 | Icons | Lucide React |
 | Drop targets | react-dropzone |
+| File preview | docx-preview, xlsx, jszip |
 | Settings storage | `localStorage` through a `useLocalStorage` hook |
 | Wallpaper storage | IndexedDB (`HomeTabDB`) |
 | Extension | Chrome Manifest V3 |
@@ -133,7 +141,7 @@ No account. No analytics. No server. Your data stays in your browser.
 
 ### Option A — Local development
 
-Needs Node.js 20 or newer.
+Needs Node.js 20 or newer. Run these commands in the app folder.
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/HomeTab.git
@@ -144,12 +152,13 @@ npm run dev
 
 Open <http://localhost:5173>.
 
-The dev server has no `chrome.*` API, so the live bookmarks, the Recently Closed list and the music bar need the extension build below.
+The dev server has no `chrome.*` API, so the live bookmarks and the Recently Closed list need the extension build below. The file viewer works in both modes.
 
 ### Option B — Load as an unpacked Chrome extension
 
+Run these commands in the app folder (`HomeTab/hometab`).
+
 ```bash
-cd HomeTab/hometab
 npm install
 npm run build
 ```
@@ -178,7 +187,7 @@ npm run preview   # Serve the built files locally
 | --- | --- |
 | Top right | Settings, Bookmarks, and the Quick Apps grid |
 | Bottom right | AI speed dial button |
-| Bottom left | Zen Mode toggle |
+| Bottom left | File viewer, then the Zen Mode toggle |
 | Under the clock | Weather pill; the search field and the shortcuts sit below it |
 | Settings drawer | Theme, accent, glass opacity, wallpaper, clock, widgets, shortcuts, AI tools, backup and restore |
 
@@ -189,26 +198,23 @@ The page keeps one panel open at a time. `Escape` closes it.
 ## Project structure
 
 ```text
-HomeTab/
+hometab/
 ├── AGENTS.md               # Engineering and Material You rulebook
 ├── PRIVACY.md              # Chrome Web Store privacy policy
 ├── CONTRIBUTING.md         # Setup, checks and review flow
 ├── README.md               # This file
-└── hometab/
-    ├── public/
-    │   ├── manifest.json   # MV3 manifest, new-tab override, permissions
-    │   ├── favicon.svg
-    │   ├── music-background.js
-    │   └── music-content.js
-    ├── src/
-    │   ├── components/     # Clock, SearchBar, widgets and panels
-    │   ├── constants/      # Default links and background presets
-    │   ├── hooks/          # useLocalStorage
-    │   ├── utils/          # links, IndexedDB wallpapers, image resize
-    │   ├── App.jsx         # Page layout and settings state
-    │   └── index.css       # Tailwind, MD3 tokens, .m3-glass
-    ├── index.html
-    └── vite.config.js
+├── public/
+│   ├── manifest.json       # MV3 manifest and new-tab override
+│   └── favicon.svg
+├── src/
+│   ├── components/         # Clock, SearchBar, widgets, FileViewerModal
+│   ├── constants/          # Default links and background presets
+│   ├── hooks/              # useLocalStorage
+│   ├── utils/              # links, IndexedDB wallpapers, image resize
+│   ├── App.jsx             # Page layout and settings state
+│   └── index.css           # Tailwind, MD3 tokens, .m3-glass
+├── index.html
+└── vite.config.js
 ```
 
 ---
@@ -219,6 +225,7 @@ HomeTab/
 | --- | --- | --- |
 | Settings, tasks, links | `localStorage` | No |
 | Wallpaper image | IndexedDB `HomeTabDB` | No |
+| Files you preview | Page memory only | No |
 | Chrome bookmarks | Chrome, read-only in the panel | No |
 | Recently closed tabs | Chrome sessions API, read-only | No |
 | Weather | Not stored | Coordinates go to Open-Meteo |
@@ -231,7 +238,7 @@ HomeTab/
 Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup and the review flow, and [`AGENTS.md`](AGENTS.md) for the design rules. Every pull request must pass:
 
 ```bash
-cd hometab && npm run lint && npm run build
+npm run lint && npm run build
 ```
 
 with exit code `0`.

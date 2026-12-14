@@ -1,6 +1,7 @@
+import React, { Suspense } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Eye, EyeOff, Settings } from 'lucide-react'
+import { Eye, EyeOff, FolderOpen, Settings } from 'lucide-react'
 import Background from './components/Background.jsx'
 import Clock from './components/Clock.jsx'
 import SearchBar from './components/SearchBar.jsx'
@@ -10,10 +11,10 @@ import SettingsDrawer from './components/SettingsDrawer.jsx'
 import TodoWidget from './components/TodoWidget.jsx'
 import BookmarksWidget from './components/BookmarksWidget.jsx'
 import QuickAppsMenu from './components/QuickAppsMenu.jsx'
-import TicTacToeWidget from './components/TicTacToeWidget.jsx'
-import MusicBar from './components/MusicBar.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
+
+const FileViewerModal = React.lazy(() => import('./components/FileViewerModal.jsx'))
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
 const DEFAULT_ACCENT = '#3b82f6'
@@ -74,7 +75,7 @@ export function App() {
   const [isTodoOpen, setIsTodoOpen] = useState(false)
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
-  const [isGameOpen, setIsGameOpen] = useState(false)
+  const [isFileViewerOpen, setIsFileViewerOpen] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
   const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
@@ -140,7 +141,6 @@ export function App() {
         setIsTodoOpen(false)
         setIsBookmarksOpen(false)
         setIsQuickAppsOpen(false)
-        setIsGameOpen(false)
       }
     }
 
@@ -177,15 +177,12 @@ export function App() {
         revision={wallpaperRevision}
       />
 
-      <MusicBar />
-
       <button
         type="button"
         onClick={() => {
           setIsTodoOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
-          setIsGameOpen(false)
           setIsSettingsOpen(true)
         }}
         aria-label="Open settings"
@@ -195,24 +192,33 @@ export function App() {
         <Settings className="h-5 w-5" strokeWidth={1.5} />
       </button>
 
-      {/* Zen toggle, mirrors the AI FAB in the opposite corner. */}
-      <button
-        type="button"
-        onClick={() => {
-          setIsZenMode((current) => !current)
-          setIsGameOpen(false)
-        }}
-        aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
-        aria-pressed={zenMode}
-        title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
-        className="fixed bottom-6 left-6 z-40 flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
-      >
-        {zenMode ? (
-          <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-        ) : (
-          <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+      <div className="fixed bottom-6 left-6 z-40 flex items-center gap-3">
+        {!zenMode && (
+          <button
+            type="button"
+            onClick={() => setIsFileViewerOpen(true)}
+            aria-label="Open file viewer"
+            title="File viewer"
+            className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+          >
+            <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
         )}
-      </button>
+        <button
+          type="button"
+          onClick={() => setIsZenMode((current) => !current)}
+          aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
+          aria-pressed={zenMode}
+          title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
+          className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+        >
+          {zenMode ? (
+            <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </button>
+      </div>
 
       <main className="relative z-10 flex min-h-screen w-full items-center justify-center px-6">
         <motion.div
@@ -265,7 +271,6 @@ export function App() {
           setIsSettingsOpen(false)
           setIsBookmarksOpen(false)
           setIsQuickAppsOpen(false)
-          setIsGameOpen(false)
           setIsTodoOpen(true)
         }}
         onClose={() => setIsTodoOpen(false)}
@@ -279,7 +284,6 @@ export function App() {
           setIsSettingsOpen(false)
           setIsTodoOpen(false)
           setIsQuickAppsOpen(false)
-          setIsGameOpen(false)
           setIsBookmarksOpen(true)
         }}
         onClose={() => setIsBookmarksOpen(false)}
@@ -294,22 +298,8 @@ export function App() {
             setIsSettingsOpen(false)
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
-            setIsGameOpen(false)
           }
         }}
-      />
-
-      <TicTacToeWidget
-        visible={!zenMode}
-        isOpen={isGameOpen}
-        onOpen={() => {
-          setIsSettingsOpen(false)
-          setIsTodoOpen(false)
-          setIsBookmarksOpen(false)
-          setIsQuickAppsOpen(false)
-          setIsGameOpen(true)
-        }}
-        onClose={() => setIsGameOpen(false)}
       />
 
       <SettingsDrawer
@@ -321,7 +311,6 @@ export function App() {
             setIsTodoOpen(false)
             setIsBookmarksOpen(false)
             setIsQuickAppsOpen(false)
-            setIsGameOpen(false)
           }
         }}
         onWallpaperChange={handleWallpaperChange}
@@ -352,6 +341,13 @@ export function App() {
         themeMode={safeThemeMode}
         onThemeModeChange={setThemeMode}
       />
+
+      <Suspense fallback={null}>
+        <FileViewerModal
+          isOpen={isFileViewerOpen}
+          onClose={() => setIsFileViewerOpen(false)}
+        />
+      </Suspense>
     </div>
   )
 }

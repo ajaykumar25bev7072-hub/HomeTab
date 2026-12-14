@@ -16,6 +16,7 @@ HomeTab is a Chrome new-tab page. It is local-first: your data stays on your own
 | Do you sell or share data? | No. There is no data to sell. |
 | Do you run a server? | No. HomeTab has no backend. |
 | Where are my settings kept? | In your browser, on your computer. |
+| Where are the files I preview? | In page memory only. They are never uploaded. |
 | Can I export my data? | Yes, as one JSON file, from Settings → Backup & Restore. |
 
 ---
@@ -32,7 +33,7 @@ HomeTab saves your settings under plain keys, for example:
 - `themeMode`, `accentColor`, `glassOpacity`
 - `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`
 - `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`
-- `searchEngine`, `backgroundGradient`, `backgroundImage`, `musicBarPosition`
+- `searchEngine`, `backgroundGradient`, `backgroundImage`
 
 Each value is a JSON string. You can read or delete these keys in your browser DevTools at any time. Clearing the site data removes them.
 
@@ -44,14 +45,25 @@ One custom wallpaper image can be stored in the IndexedDB database `HomeTabDB`, 
 - Large images are resized to at most 1920×1080 and converted to JPEG before they are saved.
 - Removing the wallpaper from Settings deletes the stored blob.
 
-### 2.3 In-browser file previews
+### 2.3 Local Doc Preview
 
-HomeTab reads a file only when you choose it:
+The file viewer reads a file only when you drop it in the viewer or pick it with the file picker. All decoding happens in the page, with the browser File API and three bundled libraries.
 
-- a wallpaper image for the uploader, and
-- a HomeTab JSON backup for the restore step.
+| File type | How it is read |
+| --- | --- |
+| PDF | The browser shows the file through a temporary in-memory blob URL. |
+| DOCX | `docx-preview` renders the document in the page. |
+| XLSX, XLS, CSV | `xlsx` parses the workbook and HomeTab draws a table. |
+| PPTX | `jszip` unpacks the archive and HomeTab shows the slide text. |
+| Images, audio, video | The browser plays the file through the same blob URL. |
+| Text, code, JSON | The page reads the text and shows it. |
 
-The file is read in the page with the browser File API. It is never sent over the network. Image previews use an in-memory blob URL, and HomeTab releases that URL when the preview ends.
+Important points:
+
+- No file is uploaded, stored or copied to another place. The file stays in browser memory.
+- The blob URL is released when you close the viewer or open another file.
+- No file name, file content or file size leaves the page.
+- `docx-preview`, `xlsx` and `jszip` are bundled with the extension. They make no network request.
 
 ### 2.4 Your data stays yours
 
@@ -63,16 +75,15 @@ The file is read in the page with the browser File API. It is never sent over th
 
 ## 3. Chrome permissions
 
-`hometab/public/manifest.json` requests four items. Each one has a single, visible purpose.
+`public/manifest.json` requests three permissions. HomeTab asks for no host permission and runs no content script.
 
 | Permission | Why HomeTab needs it |
 | --- | --- |
 | `bookmarks` | Shows your real Chrome bookmarks in the Bookmarks panel and updates the list when a bookmark changes. |
 | `sessions` | Shows your recently closed tabs in the panel, so you can open one again. |
-| `tabs` | Reads the title, artwork and playback state of the music tab, so the music bar can show what is playing and send play, pause, next and previous commands. |
-| Host permission `<all_urls>` | Lets the music content script run on the page whose media is playing, and lets the new-tab page load its own static files. |
+| `tabs` | Kept for the next release. HomeTab does not read tab titles, tab addresses or history with it today. |
 
-There are no other permissions. HomeTab does not request `history`, `cookies`, `downloads`, `webRequest` or `identity`.
+There are no other permissions. HomeTab does not request `history`, `cookies`, `downloads`, `webRequest`, `identity` or access to any web page.
 
 If you do not want HomeTab to read a permission's data, remove the permission from `manifest.json` in your own build. The related widget then shows a short message or hides itself.
 
@@ -94,13 +105,20 @@ Notes:
 - The search engine receives the query only when you press Enter. HomeTab never types for you.
 - The favicon request carries no cookie value from HomeTab and sets `referrerPolicy="no-referrer"`. Google can still see the hostname of the site whose icon is fetched, and your IP address.
 - The weather pill asks for your location only after you click **Enable Weather**, or when you have already allowed location for the page. If you deny it, HomeTab uses a fixed default city. Coordinates go to Open-Meteo only; they are not stored on a HomeTab server, because there is none.
+- The file viewer makes no request. Every preview is decoded on your device.
 - These providers have their own privacy policies. HomeTab does not control them.
 
 To stop all of these requests, block network access for the extension in your browser, or build HomeTab with the weather pill and the favicon service removed.
 
 ---
 
-## 5. Data sharing and sale
+## 5. Removed features
+
+Earlier builds had a music bar. It used a page content script and a service worker to read the media state of the playing tab. **Both scripts are removed.** HomeTab now asks for no page access, runs no code in other pages, and reads no media state.
+
+---
+
+## 6. Data sharing and sale
 
 HomeTab does **not**:
 
@@ -114,9 +132,9 @@ HomeTab has no company server that could receive your data.
 
 ---
 
-## 6. Chrome Web Store disclosure
+## 7. Chrome Web Store disclosure
 
-HomeTab's use of the Chrome permissions is limited to the single purpose of the extension: **show a customizable new-tab dashboard**.
+HomeTab's use of the Chrome permissions is limited to the single purpose of the extension: **show a customizable new-tab dashboard with a local file viewer**.
 
 - Bookmark and session data is displayed in the extension only. It is not transmitted.
 - The extension does not collect or transmit personal or sensitive user data.
@@ -124,13 +142,13 @@ HomeTab's use of the Chrome permissions is limited to the single purpose of the 
 
 ---
 
-## 7. Children
+## 8. Children
 
 HomeTab is a general-purpose browser tool. It is not directed at children, and it collects no personal information from anyone.
 
 ---
 
-## 8. Your control over your data
+## 9. Your control over your data
 
 - **See it:** open DevTools → Application → Local Storage and IndexedDB.
 - **Export it:** Settings → Backup & Restore → **Export Backup** writes `hometab-backup.json`.
@@ -142,12 +160,12 @@ No request to a HomeTab team is needed, and none is possible, because the team h
 
 ---
 
-## 9. Changes to this policy
+## 10. Changes to this policy
 
 If a HomeTab change adds a new permission or a new network request, this file is updated in the same pull request, and the "Last updated" date changes. The file history in the repository is the record of every change.
 
 ---
 
-## 10. Contact
+## 11. Contact
 
 Open an issue in the HomeTab repository for a privacy question or a correction to this policy.

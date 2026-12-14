@@ -26,7 +26,7 @@ Open <http://localhost:5173>. The dev server reloads the page when you save a fi
 Two limits of the dev server:
 
 - `chrome.bookmarks` and `chrome.sessions` do not exist on a normal page. The Bookmarks panel falls back to the saved list and says so.
-- The music bar needs the extension. Load the built extension to test it.
+- The file viewer works in both modes. Test a PDF, a DOCX, an XLSX and a text file after you change it.
 
 To test as a real extension, see section 5.
 
@@ -41,7 +41,7 @@ HomeTab/
 ├── CONTRIBUTING.md     # This file
 ├── README.md           # Project overview
 └── hometab/            # The application
-    ├── public/         # manifest.json, favicon, music worker and content script
+    ├── public/         # manifest.json and favicon
     └── src/            # React source
 ```
 

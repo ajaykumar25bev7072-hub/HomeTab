@@ -6,9 +6,9 @@ This file is the contract for every human or AI agent that changes HomeTab. Read
 
 ## 1. What HomeTab is
 
-HomeTab is a Chrome new-tab replacement. It shows a clock, a search pill, shortcuts, a to-do list, bookmarks, a weather pill, a music bar and an AI speed dial on one page.
+HomeTab is a Chrome new-tab replacement. It shows a clock, a search pill, shortcuts, a to-do list, bookmarks, a weather pill, a local file viewer and an AI speed dial on one page.
 
-- The app lives in the `hometab/` folder. The repository root holds only docs.
+- The app lives in the `hometab/` folder. The docs (`AGENTS.md`, `README.md`, `PRIVACY.md`, `CONTRIBUTING.md`) sit at the top of that folder.
 - The Chrome manifest is `hometab/public/manifest.json` (Manifest V3, version `1.0.0`).
 - There are no user accounts, no backend and no network calls except the ones listed in `PRIVACY.md`.
 
@@ -24,6 +24,7 @@ HomeTab is a Chrome new-tab replacement. It shows a clock, a search pill, shortc
 | Animation | `framer-motion` | `^14.3.0` |
 | Icons | `lucide-react` | `^1.59.0` |
 | Drop targets | `react-dropzone` | `^20.2.1` |
+| File preview | `docx-preview`, `xlsx`, `jszip` | `^0.4.1`, `^0.18.5`, `^3.10.2` |
 | Lint | `eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` | `^10.10.0`, `^7.1.1`, `^0.5.6` |
 
 Rules:
@@ -59,9 +60,7 @@ hometab/
 ├── eslint.config.js            # js.recommended + react-hooks + react-refresh
 ├── public/
 │   ├── manifest.json           # MV3, newtab override, permissions
-│   ├── favicon.svg
-│   ├── music-background.js     # Service worker: reads tab media state
-│   └── music-content.js        # Content script: reports media state
+│   └── favicon.svg
 └── src/
     ├── main.jsx                # createRoot + StrictMode
     ├── App.jsx                 # Page layout, settings state, global keys
@@ -117,9 +116,19 @@ const [themeMode, setThemeMode] = useLocalStorage('themeMode', 'dark')
 
 ### 5.3 Stored keys
 
-`shortcuts`, `aiTools`, `bookmarks`, `todos`, `themeMode`, `accentColor`, `glassOpacity`, `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`, `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`, `searchEngine`, `backgroundGradient`, `backgroundImage`, `musicBarPosition`.
+`shortcuts`, `aiTools`, `bookmarks`, `todos`, `themeMode`, `accentColor`, `glassOpacity`, `clockFormat`, `clockStyle`, `showSeconds`, `clockPosition`, `zenMode`, `showShortcuts`, `showAiDock`, `showTodos`, `showBookmarks`, `searchEngine`, `backgroundGradient`, `backgroundImage`.
 
 To add a key to the JSON backup, add it to `BACKUP_KEYS` in `SettingsDrawer.jsx`. The import path restores only the keys in that list.
+
+### 5.4 Local file preview
+
+`src/components/FileViewerModal.jsx` is the only place that reads a file the user picked. `App.jsx` loads it with `React.lazy`, so its code is not part of the first page load.
+
+- Every read uses the browser File API: `FileReader`, `file.arrayBuffer()`, or one object URL for PDF and media. The URL is released in an effect cleanup.
+- `docx-preview`, `xlsx` and `jszip` are pulled in with a dynamic `import()` inside the handler, never at the top of the file.
+- A long read can finish after the user picks another file. Keep the `processingIdRef` guard and check it before every `setState`.
+- Never add a request to a preview path. The viewer must work with the network off.
+- The modal is a `.m3-glass` panel with `rounded-[28px]`. Do not put a solid `bg-*` class on the same element.
 
 ---
 
@@ -179,6 +188,7 @@ Code habits that keep the gate green:
 ## 9. Constraints
 
 - Do not change the files in `hometab/public/` without checking the manifest and the Chrome Web Store rules.
+- The manifest asks for `tabs`, `bookmarks` and `sessions` only. Do not add `host_permissions`, a `background` service worker or a `content_scripts` entry without a written reason, because a new host permission delays the store review.
 - Do not add analytics, telemetry, remote config or a tracking pixel.
 - Do not send stored data anywhere. There is no sync.
 - Keep the page usable when every optional API is missing: no `chrome.*`, no IndexedDB, no geolocation, no network. The page must render and the widgets must degrade to a clear message or a hidden state.
