@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { Settings } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Eye, EyeOff, Settings } from 'lucide-react'
 import Background from './components/Background.jsx'
 import Clock from './components/Clock.jsx'
 import SearchBar from './components/SearchBar.jsx'
@@ -13,13 +13,14 @@ import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_GRADIENT } from './constants/background.js'
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
-const DEFAULT_ACCENT = '#6366f1'
+const DEFAULT_ACCENT = '#3b82f6'
 const DEFAULT_GLASS_PERCENT = 10
 const DEFAULT_THEME = 'dark'
 
 /** Accent names from earlier versions, kept so old saved settings still work. */
 const LEGACY_ACCENTS = {
   indigo: '#6366f1',
+  blue: '#3b82f6',
   emerald: '#10b981',
   rose: '#f43f5e',
   amber: '#f59e0b',
@@ -50,12 +51,20 @@ function toSafeTheme(value) {
   return value === 'light' ? 'light' : DEFAULT_THEME
 }
 
+/** True when the keyboard event comes from a field the user is typing in. */
+function isTypingTarget(target) {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+
+  return ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
 /**
  * HomeTab — a minimal, customizable new tab page.
  *
  * Layout: Background (z-0) → Clock + SearchBar + ShortcutsGrid (centered
- * column) → gear button (top-right) → AIDock FAB (fixed bottom-right) → settings
- * drawer (z-50, slides in from the right).
+ * column) → gear button (top-right) → Zen toggle (bottom-left) → AIDock FAB
+ * (fixed bottom-right) → settings drawer (z-50, slides in from the right).
  */
 export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -76,17 +85,59 @@ export function App() {
   const [accentColor, setAccentColor] = useLocalStorage('accentColor', DEFAULT_ACCENT)
   const [glassOpacity, setGlassOpacity] = useLocalStorage('glassOpacity', DEFAULT_GLASS_PERCENT)
   const [themeMode, setThemeMode] = useLocalStorage('themeMode', DEFAULT_THEME)
+  const [isZenMode, setIsZenMode] = useLocalStorage('zenMode', false)
   const [wallpaperRevision, setWallpaperRevision] = useState(0)
+
+  const searchInputRef = useRef(null)
 
   const safeAccentColor = toSafeAccent(accentColor)
   const safeGlassPercent = toGlassPercent(glassOpacity)
   const safeThemeMode = toSafeTheme(themeMode)
   const isLightTheme = safeThemeMode === 'light'
+  const zenMode = Boolean(isZenMode)
 
   // The theme attribute on <html> drives every token in index.css.
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', safeThemeMode)
   }, [safeThemeMode])
+
+  // Global keys: "/" or Ctrl/Cmd+K focuses search, Escape closes open panels.
+  // The listener only; it sets no state while it is added.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const hasDialogOpen = Boolean(document.querySelector('[role="dialog"]'))
+      const key = event.key || ''
+
+      const isSearchKey =
+        key === '/' || ((event.metaKey || event.ctrlKey) && key.toLowerCase() === 'k')
+
+      if (isSearchKey && !isTypingTarget(event.target) && !hasDialogOpen) {
+        event.preventDefault()
+        const focusSearch = () => {
+          searchInputRef.current?.focus()
+          searchInputRef.current?.select?.()
+        }
+
+        // The field is hidden in Zen mode, so leave Zen mode first.
+        if (zenMode) {
+          setIsZenMode(false)
+          window.setTimeout(focusSearch, 60)
+        } else {
+          focusSearch()
+        }
+        return
+      }
+
+      if (key === 'Escape' && !hasDialogOpen) {
+        setIsSettingsOpen(false)
+        setIsTodoOpen(false)
+        setIsBookmarksOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [zenMode, setIsZenMode])
 
   const closeSettings = useCallback(() => setIsSettingsOpen(false), [])
 
@@ -129,6 +180,22 @@ export function App() {
         <Settings className="h-5 w-5" strokeWidth={1.5} />
       </button>
 
+      {/* Zen toggle, mirrors the AI FAB in the opposite corner. */}
+      <button
+        type="button"
+        onClick={() => setIsZenMode((current) => !current)}
+        aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
+        aria-pressed={zenMode}
+        title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
+        className="fixed bottom-6 left-6 z-40 flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+      >
+        {zenMode ? (
+          <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        )}
+      </button>
+
       <main className="relative z-10 flex min-h-screen w-full items-center justify-center px-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -136,21 +203,44 @@ export function App() {
           transition={{ type: 'spring', stiffness: 120, damping: 22 }}
           className="mx-auto flex w-full max-w-2xl flex-col items-center"
         >
-          <Clock
-            format={clockFormat}
-            style={clockStyle}
-            showSeconds={showSeconds}
-            glassOpacity={safeGlassPercent}
-          />
-          <SearchBar glassOpacity={safeGlassPercent} />
-          {showShortcuts && <ShortcutsGrid glassOpacity={safeGlassPercent} />}
+          <Clock format={clockFormat} style={clockStyle} showSeconds={showSeconds} />
+
+          <AnimatePresence initial={false}>
+            {!zenMode && (
+              <motion.div
+                key="search-bar"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className="w-full"
+              >
+                <SearchBar inputRef={searchInputRef} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence initial={false}>
+            {showShortcuts && !zenMode && (
+              <motion.div
+                key="shortcuts-grid"
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.22, ease: 'easeOut' }}
+                className="w-full"
+              >
+                <ShortcutsGrid glassOpacity={safeGlassPercent} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       </main>
 
-      {showAiDock && <AIDock />}
+      {showAiDock && !zenMode && <AIDock />}
 
       <TodoWidget
-        visible={showTodos}
+        visible={showTodos && !zenMode}
         isOpen={isTodoOpen}
         glassOpacity={safeGlassPercent}
         onOpen={() => {
@@ -162,7 +252,7 @@ export function App() {
       />
 
       <BookmarksWidget
-        visible={showBookmarks}
+        visible={showBookmarks && !zenMode}
         isOpen={isBookmarksOpen}
         glassOpacity={safeGlassPercent}
         onOpen={() => {

@@ -4,7 +4,6 @@ import { ChevronDown, Search, Sparkles } from 'lucide-react'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 import { DEFAULT_AI_TOOLS } from '../constants/links.js'
 import { sanitizeLinkUrl } from '../utils/links.js'
-import { glassSurface } from '../utils/glass.js'
 
 /** Search engines offered in the pill's right-side switcher (PRD §4.4). */
 const SEARCH_ENGINES = [
@@ -94,9 +93,9 @@ function AiToolRow({ title, url, index }) {
 
 /**
  * @param {object} props
- * @param {number} [props.glassOpacity] - 0 to 100 percent; 0 is clear, 100 is solid white
+ * @param {import('react').RefObject<HTMLInputElement>} [props.inputRef] - lets App focus the field
  */
-function SearchBar({ glassOpacity = 10 }) {
+function SearchBar({ inputRef }) {
   const [query, setQuery] = useState('')
   const [searchEngine, setSearchEngine] = useLocalStorage('searchEngine', 'google')
   const [storedAiTools] = useLocalStorage('aiTools', DEFAULT_AI_TOOLS)
@@ -132,13 +131,6 @@ function SearchBar({ glassOpacity = 10 }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isAiOpen])
 
-  // The pill keeps a tonal surface under the glass, so it never washes out.
-  const glassStyle = {
-    backgroundColor: glassSurface(glassOpacity),
-    backdropFilter: 'blur(12px)',
-    WebkitBackdropFilter: 'blur(12px)',
-  }
-
   return (
     <div className="relative mx-auto mt-6 w-full max-w-2xl">
       {/* Invisible click-away catcher for the AI dropdown. */}
@@ -160,8 +152,7 @@ function SearchBar({ glassOpacity = 10 }) {
       <form
         role="search"
         onSubmit={handleSubmit}
-        style={glassStyle}
-        className="relative flex h-14 w-full items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] px-5 text-[var(--md-on-surface)] shadow-2xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
+        className="relative flex h-14 w-full items-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] px-5 text-[var(--md-on-surface)] shadow-2xl backdrop-blur-xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
       >
         <label htmlFor="hometab-search" className="sr-only">
           Search
@@ -175,6 +166,7 @@ function SearchBar({ glassOpacity = 10 }) {
 
         <input
           id="hometab-search"
+          ref={inputRef}
           type="text"
           value={query}
           spellCheck={false}
@@ -193,7 +185,7 @@ function SearchBar({ glassOpacity = 10 }) {
             id="hometab-search-engine"
             value={searchEngine}
             onChange={(event) => setSearchEngine(event.target.value)}
-            className="h-8 cursor-pointer appearance-none rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_85%,transparent)] py-0 pl-3 pr-7 text-xs font-medium text-[var(--md-primary)] transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+            className="h-8 cursor-pointer appearance-none rounded-full border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_90%,transparent)] py-0 pl-3 pr-7 text-xs font-medium text-[var(--md-on-surface)] transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >
             {SEARCH_ENGINES.map((engine) => (
               <option
@@ -237,8 +229,7 @@ function SearchBar({ glassOpacity = 10 }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={SPRING}
-            style={glassStyle}
-            className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] p-2 shadow-2xl"
+            className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_95%,transparent)] p-2 shadow-2xl backdrop-blur-xl"
           >
             {validTools.length > 0 ? (
               validTools.map((tool, index) => (

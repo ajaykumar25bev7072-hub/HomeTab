@@ -8,7 +8,7 @@
 :root {
   color-scheme: dark;
 
-  --accent-primary: #6366f1;
+  --accent-primary: #3b82f6;
   --accent-hover: #4f46e5;
   --glass-opacity: 0.1;
   /* Keep surfaces dark enough for white text contrast over bright wallpapers. */
@@ -29,8 +29,10 @@
 
   --md-primary: var(--accent-primary);
   --md-on-primary: #ffffff;
-  --md-primary-container: #235024;
-  --md-on-primary-container: #bcf0b4;
+  /* Container tones derive from the picked accent, never a fixed green. */
+  --md-primary-container: color-mix(in srgb, var(--accent-primary) 32%, var(--md-surface-container));
+  --md-on-primary-container: color-mix(in srgb, var(--accent-primary) 22%, #ffffff);
+  --md-outline-variant: #3c433c;
 
   --glass-rgb: 255, 255, 255;
 
@@ -50,8 +52,9 @@
   /* Darken the picked accent so it stays readable on a light surface. */
   --md-primary: color-mix(in srgb, var(--accent-primary) 72%, black);
   --md-on-primary: #ffffff;
-  --md-primary-container: #c8e6c9;
-  --md-on-primary-container: #0a390f;
+  --md-primary-container: color-mix(in srgb, var(--accent-primary) 20%, #ffffff);
+  --md-on-primary-container: color-mix(in srgb, var(--accent-primary) 55%, #000000);
+  --md-outline-variant: #c9c0ba;
 
   --glass-rgb: 255, 255, 255;
 

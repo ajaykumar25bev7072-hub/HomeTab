@@ -53,7 +53,7 @@ export default function ShortcutsGrid({ glassOpacity = 10 }) {
         type="button"
         onClick={() => setIsModalOpen(true)}
         aria-label="Add shortcut"
-        className="group flex w-20 flex-col items-center gap-2 rounded-[28px] border-2 border-dashed border-[color-mix(in_srgb,var(--md-on-surface)_20%,transparent)] p-3 text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:border-[var(--md-primary)] hover:text-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+        className="group flex w-20 flex-col items-center gap-2 rounded-[24px] border-2 border-dashed border-[color-mix(in_srgb,var(--md-on-surface-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_60%,transparent)] p-3 text-[color-mix(in_srgb,var(--md-on-surface)_80%,transparent)] backdrop-blur-md transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[var(--md-primary)] hover:text-[var(--md-on-surface)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] transition-colors duration-200 group-hover:bg-[color-mix(in_srgb,var(--md-primary)_15%,transparent)]">
           <Plus className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />

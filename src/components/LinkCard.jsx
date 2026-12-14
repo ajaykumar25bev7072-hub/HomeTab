@@ -37,12 +37,14 @@ function getFallbackColor(title) {
  * One link tile used by every widget: a round app icon with the title centered
  * below it (Android home screen layout). Opens in a new tab.
  *
+ * Grid tiles are frosted tonal cards, so they read the same on any wallpaper.
+ *
  * @param {object} props
  * @param {string} props.title
  * @param {string} props.url - should already be sanitized by the parent, but is re-verified here
  * @param {'grid' | 'dock' | 'fab'} [props.variant] - 'dock' renders a compact tile,
  *   'fab' renders only a small circle for the AI speed dial
- * @param {number} [props.glassOpacity] - 0 to 100 percent; 0 is clear, 100 is solid white
+ * @param {number} [props.glassOpacity] - 0 to 100 percent, used by the dock and fab variants
  */
 export default function LinkCard({ title, url, variant = 'grid', glassOpacity = 10 }) {
   const [iconFailed, setIconFailed] = useState(false)
@@ -76,7 +78,7 @@ export default function LinkCard({ title, url, variant = 'grid', glassOpacity = 
         aria-label={trimmedTitle}
         title={trimmedTitle}
         style={glassStyle}
-        className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-white shadow-lg shadow-black/20 transition-colors duration-200 hover:border-[var(--accent-primary)]/60 hover:bg-[color-mix(in_srgb,var(--accent-primary)_12%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50"
+        className="group flex h-11 w-11 items-center justify-center rounded-full border border-white/10 text-white shadow-lg shadow-black/20 transition-colors duration-200 hover:border-[var(--md-primary)]/60 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
       >
         <span
           className={`flex items-center justify-center overflow-hidden rounded-full ${iconSize} ${
@@ -102,20 +104,17 @@ export default function LinkCard({ title, url, variant = 'grid', glassOpacity = 
     )
   }
 
-  return (
-    <a
-      href={safeUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={trimmedTitle}
-      style={isDock ? undefined : glassStyle}
-      className={`group relative flex flex-col items-center gap-2 rounded-3xl border border-white/10 text-white transition-all duration-300 ease-out hover:scale-[1.02] hover:bg-[color-mix(in_srgb,var(--accent-primary)_8%,transparent)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50 ${
-        isDock ? 'w-16 bg-[var(--glass-bg)] p-2 backdrop-blur-sm' : 'w-20 p-3'
-      }`}
-    >
-      {isDock ? (
+  if (isDock) {
+    return (
+      <a
+        href={safeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={trimmedTitle}
+        className="group relative flex w-16 flex-col items-center gap-2 rounded-[24px] bg-[var(--glass-bg)] p-2 text-[var(--md-on-surface)] backdrop-blur-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:bg-[color-mix(in_srgb,var(--md-primary)_8%,transparent)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+      >
         <span
-          className={`flex items-center justify-center overflow-hidden rounded-full transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--accent-primary)] ${iconSize} ${
+          className={`flex items-center justify-center overflow-hidden rounded-full transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--md-primary)] ${iconSize} ${
             showFavicon ? 'bg-white/10' : getFallbackColor(trimmedTitle)
           }`}
         >
@@ -134,33 +133,41 @@ export default function LinkCard({ title, url, variant = 'grid', glassOpacity = 
             <span className={`font-light ${textSize}`}>{fallbackLetter}</span>
           )}
         </span>
-      ) : (
-        // Android home screen icon: a perfect circle with a centered favicon.
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent-primary)_15%,transparent)] transition-colors duration-200 group-hover:bg-[color-mix(in_srgb,var(--accent-primary)_24%,transparent)]">
-          {showFavicon ? (
-            <img
-              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
-              alt=""
-              width="64"
-              height="64"
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              onError={() => setIconFailed(true)}
-              className="h-7 w-7 rounded-full object-contain"
-            />
-          ) : (
-            <span className="text-sm font-medium text-[var(--accent-primary)]">
-              {fallbackLetter}
-            </span>
-          )}
-        </span>
-      )}
 
-      <span
-        className={`max-w-full truncate text-center font-normal text-white/80 ${
-          isDock ? textSize : 'text-xs'
-        }`}
-      >
+        <span className={`max-w-full truncate text-center font-normal text-[var(--md-on-surface-variant)] ${textSize}`}>
+          {trimmedTitle}
+        </span>
+      </a>
+    )
+  }
+
+  return (
+    <a
+      href={safeUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={trimmedTitle}
+      className="group relative flex w-20 flex-col items-center gap-2 rounded-[24px] border border-[color-mix(in_srgb,var(--md-outline-variant)_30%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] p-3 text-[var(--md-on-surface)] shadow-sm backdrop-blur-md transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[color-mix(in_srgb,var(--md-primary)_45%,transparent)] active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+    >
+      {/* Android home screen icon: a perfect circle with a centered favicon. */}
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--md-primary)_15%,transparent)] transition-colors duration-200 group-hover:bg-[color-mix(in_srgb,var(--md-primary)_24%,transparent)]">
+        {showFavicon ? (
+          <img
+            src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`}
+            alt=""
+            width="64"
+            height="64"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setIconFailed(true)}
+            className="h-7 w-7 rounded-full object-contain"
+          />
+        ) : (
+          <span className="text-sm font-medium text-[var(--md-primary)]">{fallbackLetter}</span>
+        )}
+      </span>
+
+      <span className="max-w-full truncate text-center text-xs font-normal text-[var(--md-on-surface-variant)]">
         {trimmedTitle}
       </span>
     </a>

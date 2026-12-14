@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Clock as ClockIcon,
+  Download,
   Image as ImageIcon,
   LayoutGrid,
   Link2,
@@ -20,7 +20,7 @@ import {
 import LinkModal from './LinkModal.jsx'
 import { BACKGROUND_PRESETS } from '../constants/background.js'
 import { DEFAULT_AI_TOOLS, DEFAULT_SHORTCUTS } from '../constants/links.js'
-import { useLocalStorage } from '../hooks/useLocalStorage.js'
+import { getSetting, setSetting, useLocalStorage } from '../hooks/useLocalStorage.js'
 import { resizeImageToBlob } from '../utils/imageProcessor.js'
 import { deleteWallpaper, saveWallpaper } from '../utils/wallpaperDB.js'
 
@@ -28,6 +28,31 @@ const CARD =
   'rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_55%,transparent)] shadow-2xl'
 const DIVIDER = 'my-4 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]'
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
+
+/** Every stored setting that a backup carries. */
+const BACKUP_KEYS = [
+  'shortcuts',
+  'aiTools',
+  'bookmarks',
+  'todos',
+  'themeMode',
+  'accentColor',
+  'glassOpacity',
+  'clockFormat',
+  'clockStyle',
+  'showSeconds',
+  'clockPosition',
+  'zenMode',
+  'showShortcuts',
+  'showAiDock',
+  'showTodos',
+  'showBookmarks',
+  'searchEngine',
+  'backgroundGradient',
+  'backgroundImage',
+]
+
+const BACKUP_FILE_NAME = 'hometab-backup.json'
 
 /** Keeps the color input valid even if an older, non-hex value is stored. */
 function toSafeHex(value) {
@@ -275,6 +300,10 @@ export default function SettingsDrawer({
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
 
+  // Backup and restore.
+  const importInputRef = useRef(null)
+  const [backupStatus, setBackupStatus] = useState('')
+
   // The link modal is shared by the Shortcuts and AI Tools lists.
   // `index` null means "add a new item".
   const [linkEditor, setLinkEditor] = useState(null)
@@ -341,6 +370,68 @@ export default function SettingsDrawer({
 
     onBackgroundImageChange?.('')
     onWallpaperChange?.()
+  }
+
+  // Writes every stored setting into one JSON file and downloads it.
+  const handleExportBackup = () => {
+    const settings = {}
+
+    BACKUP_KEYS.forEach((key) => {
+      const value = getSetting(key, null)
+      if (value !== null) settings[key] = value
+    })
+
+    const backup = {
+      app: 'HomeTab',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings,
+    }
+
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = BACKUP_FILE_NAME
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+
+    setBackupStatus('Backup downloaded.')
+  }
+
+  // Reads a chosen JSON file, writes the known settings, then reloads the page.
+  const handleImportBackup = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    try {
+      const parsed = JSON.parse(await file.text())
+      const settings = parsed?.settings ?? parsed
+
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+        setBackupStatus('That file is not a valid HomeTab backup.')
+        return
+      }
+
+      const keys = BACKUP_KEYS.filter((key) =>
+        Object.prototype.hasOwnProperty.call(settings, key),
+      )
+
+      if (keys.length === 0) {
+        setBackupStatus('That file holds no HomeTab settings.')
+        return
+      }
+
+      keys.forEach((key) => setSetting(key, settings[key]))
+      setBackupStatus(`Restored ${keys.length} settings. Reloading…`)
+      window.setTimeout(() => window.location.reload(), 400)
+    } catch {
+      setBackupStatus('That file could not be read as JSON.')
+    }
   }
 
   const openAddLink = (list) => setLinkEditor({ list, index: null, title: '', url: '' })
@@ -704,6 +795,49 @@ export default function SettingsDrawer({
             onEdit={(index) => openEditLink('aiTools', index, safeAiTools[index])}
             onRemove={removeAiTool}
           />
+        </Section>
+
+        <Section
+          icon={Download}
+          title="Backup & Restore"
+          description="Export saves your shortcuts, AI tools, bookmarks, to-do list, theme and clock settings in one JSON file. Import writes them back and reloads the page."
+        >
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[var(--md-primary-container)] px-4 py-3 text-sm font-medium text-[var(--md-on-primary-container)] transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+          >
+            <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Export Backup
+          </button>
+
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_20%,transparent)] px-4 py-3 text-sm font-medium text-[var(--md-on-surface)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+          >
+            <Upload className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Import Backup
+          </button>
+
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImportBackup}
+            className="hidden"
+            aria-label="Choose a HomeTab backup file"
+          />
+
+          {backupStatus && (
+            <p className="mt-3 px-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
+              {backupStatus}
+            </p>
+          )}
+
+          <p className="mt-3 px-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
+            Your wallpaper image stays on this device.
+          </p>
         </Section>
       </motion.aside>
 
