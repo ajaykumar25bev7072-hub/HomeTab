@@ -1,4 +1,4 @@
-/* Galaxy shader canvas: full-viewport, non-interactive layer. */
+/* Galaxy WebGL canvas: full-viewport, non-interactive layer. */
 .galaxy-canvas {
   display: block;
   position: fixed;

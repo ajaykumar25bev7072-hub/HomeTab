@@ -1,164 +1,435 @@
-import { useEffect, useMemo, useState } from 'react'
-import { hexToRgb, useShaderCanvas } from '../../utils/useShaderCanvas.js'
+import { useEffect, useMemo, useRef } from 'react'
+import { Renderer, Program, Mesh, Color, Triangle } from 'ogl'
 import './Galaxy.css'
 
 /**
- * Galaxy — live shader background.
+ * Galaxy — React Bits WebGL starfield (ogl).
  *
- * A slow, soft Fractal Brownian Motion (FBM) nebula drifts over deep `#030508`
- * space. The nebula follows the user's accent hex (`color` prop). Three depth
- * layers of stars add soft bloom halos and a gentle twinkle. A small mouse
- * parallax shifts the stars and the cloud, so the sky feels deep but calm.
+ * Four depth layers of procedural stars over deep `#030508` space. Each star
+ * has a glowing core, a 4-point diffraction cross-flare and a slow twinkle.
+ * The field rotates slowly and repels smoothly away from the mouse. A share of
+ * the stars is tinted with the user's accent color (`color` prop) while the
+ * rest keep a crisp white / blue / gold variety.
+ *
+ * The animation pauses while the tab is hidden and caps the pixel ratio at 1.5.
  */
 
-const FRAGMENT_SHADER = `
-precision highp float;
+const vertexShader = `
+attribute vec2 uv;
+attribute vec2 position;
 
 varying vec2 vUv;
 
-uniform float uTime;
-uniform vec2 uRes;
-uniform vec3 uColor;
-uniform vec2 uMouse;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float hash2(vec2 p) {
-  return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453123);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-
-  float a = hash(i);
-  float b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0));
-  float d = hash(i + vec2(1.0, 1.0));
-
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-// Fractal Brownian Motion: soft layers of noise that build a cloud.
-float fbm(vec2 p) {
-  float value = 0.0;
-  float amp = 0.5;
-
-  for (int i = 0; i < 5; i++) {
-    value += amp * noise(p);
-    p = p * 2.02 + vec2(11.3, 7.1);
-    amp *= 0.5;
-  }
-
-  return value;
-}
-
-// One depth layer of stars. Each star has a soft bloom halo, a crisp core
-// and a slow twinkle. The depth value scales the parallax shift.
-vec3 starLayer(vec2 px, float cellSize, float density, float seed, float depth, float t) {
-  vec2 shifted = px + uMouse * cellSize * (0.05 + 0.11 * depth);
-  vec2 g = shifted / cellSize;
-  vec2 id = floor(g);
-  vec2 f = fract(g) - 0.5;
-
-  float h = hash(id + seed);
-  float present = step(1.0 - density, h);
-
-  vec2 offset = (vec2(hash2(id + seed + 1.3), hash2(id + seed + 7.7)) - 0.5) * 0.56;
-  vec2 d = (f - offset) * cellSize;
-
-  float twinkle = 0.6 + 0.4 * sin(t * (0.5 + 1.1 * hash2(id + seed + 3.1)) + h * 40.0);
-  float size = 0.55 + 0.45 * hash2(id + seed + 5.5);
-
-  float dist2 = dot(d, d);
-  float core = exp(-dist2 / (1.4 + 1.8 * depth));
-  float halo = exp(-sqrt(dist2) / (2.6 + 3.2 * depth)) * 0.42;
-
-  float intensity = (core * 1.35 + halo) * size * twinkle * present;
-  vec3 tint = mix(vec3(1.0), mix(uColor, vec3(1.0), 0.35), 0.45 * hash2(id + seed + 9.9));
-
-  return tint * intensity * mix(1.0, 0.7, depth);
-}
-
 void main() {
-  vec2 px = gl_FragCoord.xy;
-  float t = uTime;
-  float minRes = min(uRes.x, uRes.y);
-  vec2 uv = (px - 0.5 * uRes) / minRes;
-
-  // Deep #030508 sky.
-  vec3 col = vec3(0.0118, 0.0196, 0.0314);
-
-  // Soft, slow-drifting FBM nebula tinted with the accent color.
-  vec2 drift = vec2(t * 0.006, -t * 0.0045);
-  vec2 cloudUv = uv * 1.55 + drift + uMouse * 0.025;
-  float base = fbm(cloudUv);
-  float detail = fbm(cloudUv + vec2(5.2, 1.3) + base * 1.15 - drift * 0.6);
-  float cloud = smoothstep(0.34, 0.92, base * 0.68 + detail * 0.52);
-
-  // Keep the cloud off the edges so the page stays quiet.
-  float radial = 1.0 - smoothstep(0.08, 1.0, length(uv + uMouse * 0.02));
-  vec3 deepNebula = mix(uColor * 0.62, vec3(0.26, 0.17, 0.66), 0.36);
-  col += deepNebula * cloud * radial * 0.5;
-  col += uColor * pow(cloud, 2.4) * radial * 0.16;
-
-  // Very faint accent haze behind the center.
-  col += uColor * exp(-length(uv) * 3.4) * 0.045;
-
-  // Three star depth layers: near, mid, far.
-  col += starLayer(px, 128.0, 0.34, 3.0, 0.25, t) * 0.85;
-  col += starLayer(px, 74.0, 0.3, 17.0, 0.6, t) * 0.9;
-  col += starLayer(px, 43.0, 0.26, 41.0, 1.0, t);
-
-  // Gentle vignette.
-  float vignette = 0.8 + 0.2 * (1.0 - smoothstep(0.25, 1.25, length(uv) * 1.35));
-  gl_FragColor = vec4(col * vignette, 1.0);
+  vUv = uv;
+  gl_Position = vec4(position, 0, 1);
 }
 `
 
-export default function Galaxy({ color = '#3b82f6' }) {
-  const [mouse] = useState(() => [0, 0])
+const fragmentShader = `
+precision highp float;
+
+uniform float uTime;
+uniform vec3 uResolution;
+uniform vec2 uFocal;
+uniform vec2 uRotation;
+uniform float uStarSpeed;
+uniform float uDensity;
+uniform float uHueShift;
+uniform float uSpeed;
+uniform vec2 uMouse;
+uniform float uGlowIntensity;
+uniform float uSaturation;
+uniform float uMouseRepulsion;
+uniform float uTwinkleIntensity;
+uniform float uRotationSpeed;
+uniform float uRepulsionStrength;
+uniform float uMouseActiveFactor;
+uniform float uAutoCenterRepulsion;
+uniform vec3 uColor;
+
+varying vec2 vUv;
+
+#define NUM_LAYER 4.0
+#define STAR_COLOR_CUTOFF 0.2
+#define MAT45 mat2(0.7071, -0.7071, 0.7071, 0.7071)
+#define PERIOD 3.0
+
+float Hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float tri(float x) {
+  return abs(fract(x) * 2.0 - 1.0);
+}
+
+float tris(float x) {
+  float t = fract(x);
+  return 1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0));
+}
+
+float trisn(float x) {
+  float t = fract(x);
+  return 2.0 * (1.0 - smoothstep(0.0, 1.0, abs(2.0 * t - 1.0))) - 1.0;
+}
+
+vec3 hsv2rgb(vec3 c) {
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+// One star: glowing core, 4-point diffraction cross-flare and soft falloff.
+float Star(vec2 uv, float flare, float invReach) {
+  float d = length(uv);
+  float m = (0.05 * uGlowIntensity) / max(d, 0.0001);
+
+  float rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+  m += rays * flare * uGlowIntensity;
+
+  uv *= MAT45;
+  rays = smoothstep(0.0, 1.0, 1.0 - abs(uv.x * uv.y * 1000.0));
+  m += rays * 0.3 * flare * uGlowIntensity;
+
+  m *= smoothstep(1.0, 0.2, d * invReach);
+  return m;
+}
+
+// One depth layer of stars. Nearby cells are pushed away from the mouse.
+vec3 StarLayer(vec2 uv, vec2 radial, vec2 repelAt, float pushCells, float spread) {
+  vec3 col = vec3(0.0);
+  vec2 gv = fract(uv) - 0.5;
+  vec2 id = floor(uv);
+
+  for (int y = -1; y <= 1; y++) {
+    for (int x = -1; x <= 1; x++) {
+      vec2 offset = vec2(float(x), float(y));
+      vec2 si = id + offset;
+      float seed = Hash21(si);
+      float size = fract(seed * 345.32);
+      float glossLocal = tri(uTime * uStarSpeed / (PERIOD * seed + 1.0));
+      float flareSize = smoothstep(0.9, 1.0, size) * glossLocal;
+
+      // Crisp white / blue / gold variety, then tinted with the accent color.
+      float red = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 1.0)) + STAR_COLOR_CUTOFF;
+      float blu = smoothstep(STAR_COLOR_CUTOFF, 1.0, Hash21(si + 3.0)) + STAR_COLOR_CUTOFF;
+      float grn = min(red, blu) * seed;
+      vec3 base = vec3(red, grn, blu);
+
+      float hue = atan(base.g - base.r, base.b - base.r) / (2.0 * 3.14159) + 0.5;
+      hue = fract(hue + uHueShift / 360.0);
+      float sat = length(base - vec3(dot(base, vec3(0.299, 0.587, 0.114)))) * (0.4 + uSaturation);
+      float val = max(max(base.r, base.g), base.b);
+      vec3 starColor = hsv2rgb(vec3(hue, sat, val));
+
+      float tintAmount = 0.3 + 0.4 * Hash21(si + 5.0);
+      base = mix(starColor, uColor * (0.65 + 0.6 * val), tintAmount);
+
+      vec2 pad = vec2(
+        tris(seed * 34.0 + uTime * uStarSpeed / 10.0),
+        tris(seed * 38.0 + uTime * uStarSpeed / 30.0)
+      ) - 0.5;
+
+      // Mouse repulsion: stars near the pointer glide away.
+      vec2 away = si + 0.5 + pad - repelAt;
+      float dist = length(away);
+      float q = dist * spread;
+      float cells = pushCells * exp(-q * q);
+      float moved = cells * inversesqrt(1.0 + cells * cells * 2.78);
+      vec2 shift = away * (moved / max(dist, 0.0001));
+      float invReach = 1.0 / max(1.0 - moved, 0.0001);
+
+      float star = Star(gv - offset - pad - shift, flareSize, invReach);
+      float twinkle = trisn(uTime * uSpeed + seed * 6.2831) * 0.5 + 1.0;
+      twinkle = mix(1.0, twinkle, uTwinkleIntensity);
+
+      col += star * twinkle * size * base;
+    }
+  }
+
+  return col;
+}
+
+void main() {
+  vec2 focalPx = uFocal * uResolution.xy;
+  vec2 uv = (gl_FragCoord.xy - focalPx) / uResolution.y;
+  vec2 mouseNorm = uMouse - vec2(0.5);
+
+  vec2 repelAt = vec2(0.0);
+  float strength = 0.0;
+  float push = 0.0;
+
+  if (uAutoCenterRepulsion > 0.0) {
+    strength = uAutoCenterRepulsion;
+    push = strength * 0.05;
+  } else if (uMouseRepulsion > 0.5) {
+    repelAt = (uMouse * uResolution.xy - focalPx) / uResolution.y;
+    strength = max(uRepulsionStrength, 0.0);
+    push = strength * 0.05 * uMouseActiveFactor;
+  } else {
+    uv += mouseNorm * 0.1 * uMouseActiveFactor;
+  }
+
+  float radius = 0.16 + 0.04 * strength;
+  vec2 radial = length(uv) > 0.0001 ? normalize(uv) : vec2(1.0, 0.0);
+
+  // Slow galaxy rotation.
+  float angle = uTime * uRotationSpeed;
+  mat2 rot = mat2(cos(angle), -sin(angle), sin(angle), cos(angle));
+  uv = rot * uv;
+  radial = rot * radial;
+  repelAt = rot * repelAt;
+
+  mat2 orient = mat2(uRotation.x, -uRotation.y, uRotation.y, uRotation.x);
+  uv = orient * uv;
+  radial = orient * radial;
+  repelAt = orient * repelAt;
+
+  vec3 col = vec3(0.0);
+
+  for (int k = 0; k < 4; k++) {
+    float i = float(k) / NUM_LAYER;
+    float depth = fract(i + uTime * uStarSpeed * 0.01);
+    float scale = mix(20.0 * uDensity, 0.5 * uDensity, depth);
+    float fade = depth * smoothstep(1.0, 0.9, depth);
+    vec2 offset = vec2(i * 453.32);
+    col += StarLayer(
+      uv * scale + offset,
+      radial,
+      repelAt * scale + offset,
+      push * scale,
+      1.0 / (scale * radius)
+    ) * fade;
+  }
+
+  // Deep #030508 space.
+  vec3 background = vec3(0.0118, 0.0196, 0.0314);
+
+  gl_FragColor = vec4(background + col, 1.0);
+}
+`
+
+const DEFAULT_FOCAL = [0.5, 0.5]
+const DEFAULT_ROTATION = [1.0, 0.0]
+
+/** Parses a hex color with ogl Color, falling back to a calm blue. */
+function parseColor(hex) {
+  const safe = typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#3b82f6'
+  const color = new Color(safe)
+  return [color.r, color.g, color.b]
+}
+
+export default function Galaxy({
+  color = '#3b82f6',
+  focal = DEFAULT_FOCAL,
+  rotation = DEFAULT_ROTATION,
+  starSpeed = 0.5,
+  density = 1,
+  hueShift = 140,
+  speed = 1.0,
+  mouseInteraction = true,
+  glowIntensity = 0.3,
+  saturation = 0.0,
+  mouseRepulsion = true,
+  repulsionStrength = 2,
+  twinkleIntensity = 0.3,
+  rotationSpeed = 0.1,
+  autoCenterRepulsion = 0,
+}) {
+  const containerRef = useRef(null)
+  const colorRef = useRef(color)
 
   useEffect(() => {
+    colorRef.current = color
+  }, [color])
+
+  const settings = useMemo(
+    () => ({
+      focal,
+      rotation,
+      starSpeed,
+      density: Math.max(0.01, density),
+      hueShift,
+      speed,
+      mouseInteraction,
+      glowIntensity: Math.max(0, glowIntensity),
+      saturation: Math.max(0, saturation),
+      mouseRepulsion,
+      repulsionStrength: Math.max(0, repulsionStrength),
+      twinkleIntensity: Math.min(1, Math.max(0, twinkleIntensity)),
+      rotationSpeed,
+      autoCenterRepulsion: Math.max(0, autoCenterRepulsion),
+    }),
+    [
+      focal,
+      rotation,
+      starSpeed,
+      density,
+      hueShift,
+      speed,
+      mouseInteraction,
+      glowIntensity,
+      saturation,
+      mouseRepulsion,
+      repulsionStrength,
+      twinkleIntensity,
+      rotationSpeed,
+      autoCenterRepulsion,
+    ],
+  )
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return undefined
+
+    const renderer = new Renderer({
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'low-power',
+      dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+    })
+    const gl = renderer.gl
+    if (!gl) return undefined
+
+    gl.clearColor(0.0118, 0.0196, 0.0314, 1)
+
+    const canvas = gl.canvas
+    canvas.className = 'galaxy-canvas'
+    container.appendChild(canvas)
+
+    const geometry = new Triangle(gl)
+    const program = new Program(gl, {
+      vertex: vertexShader,
+      fragment: fragmentShader,
+      uniforms: {
+        uTime: { value: 0 },
+        uResolution: { value: [1, 1, 1] },
+        uFocal: { value: [settings.focal[0] ?? 0.5, settings.focal[1] ?? 0.5] },
+        uRotation: { value: [settings.rotation[0] ?? 1, settings.rotation[1] ?? 0] },
+        uStarSpeed: { value: settings.starSpeed },
+        uDensity: { value: settings.density },
+        uHueShift: { value: settings.hueShift },
+        uSpeed: { value: settings.speed },
+        uMouse: { value: [0.5, 0.5] },
+        uGlowIntensity: { value: settings.glowIntensity },
+        uSaturation: { value: settings.saturation },
+        uMouseRepulsion: { value: settings.mouseRepulsion ? 1 : 0 },
+        uTwinkleIntensity: { value: settings.twinkleIntensity },
+        uRotationSpeed: { value: settings.rotationSpeed },
+        uRepulsionStrength: { value: settings.repulsionStrength },
+        uMouseActiveFactor: { value: 0 },
+        uAutoCenterRepulsion: { value: settings.autoCenterRepulsion },
+        uColor: { value: parseColor(colorRef.current) },
+      },
+    })
+
+    const mesh = new Mesh(gl, { geometry, program })
+
+    let rafId = 0
+    let lastTime = 0
+    let elapsed = 0
+    let lastColor = colorRef.current
+    let parsedColor = parseColor(colorRef.current)
+
+    const pointer = { x: 0.5, y: 0.5, target: 0, active: 0 }
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      renderer.dpr = dpr
+      renderer.setSize(window.innerWidth, window.innerHeight)
+    }
+
+    const draw = () => {
+      if (lastColor !== colorRef.current) {
+        lastColor = colorRef.current
+        parsedColor = parseColor(lastColor)
+      }
+
+      program.uniforms.uTime.value = elapsed
+      program.uniforms.uResolution.value = [canvas.width, canvas.height, 1]
+      program.uniforms.uMouse.value = [pointer.x, pointer.y]
+      program.uniforms.uMouseActiveFactor.value = pointer.active
+      program.uniforms.uColor.value = parsedColor
+
+      renderer.render({ scene: mesh })
+    }
+
+    const tick = (now) => {
+      rafId = 0
+      if (document.hidden) return
+
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 1 / 60
+      lastTime = now
+      elapsed += dt
+
+      // Smooth hover repulsion.
+      pointer.active += (pointer.target - pointer.active) * (1 - Math.exp(-dt / 0.325))
+
+      draw()
+      rafId = requestAnimationFrame(tick)
+    }
+
+    const start = () => {
+      if (rafId || document.hidden) return
+      lastTime = 0
+      rafId = requestAnimationFrame(tick)
+    }
+
+    const stop = () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+
     const onPointerMove = (event) => {
-      const width = Math.max(1, window.innerWidth)
-      const height = Math.max(1, window.innerHeight)
-      mouse[0] = (event.clientX / width - 0.5) * 2
-      mouse[1] = -(event.clientY / height - 0.5) * 2
+      pointer.x = event.clientX / Math.max(1, window.innerWidth)
+      pointer.y = 1 - event.clientY / Math.max(1, window.innerHeight)
+      pointer.target = settings.mouseInteraction ? 1 : 0
     }
 
     const onPointerLeave = () => {
-      mouse[0] = 0
-      mouse[1] = 0
+      pointer.target = 0
     }
 
+    const onVisibilityChange = () => {
+      if (document.hidden) stop()
+      else start()
+    }
+
+    resize()
+    draw()
+
+    window.addEventListener('resize', resize)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerleave', onPointerLeave)
     window.addEventListener('blur', onPointerLeave)
+    document.documentElement.addEventListener('pointerleave', onPointerLeave)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    start()
 
     return () => {
+      stop()
+      window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerleave', onPointerLeave)
       window.removeEventListener('blur', onPointerLeave)
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      geometry.remove()
+      program.remove()
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas)
+      const lose = gl.getExtension('WEBGL_lose_context')
+      if (lose) lose.loseContext()
     }
-  }, [mouse])
-
-  // uMouse is one live array. The pointer listener changes it in place, so the
-  // page does not re-render on every mouse move.
-  const uniforms = useMemo(
-    () => ({ uColor: hexToRgb(color), uMouse: mouse }),
-    [color, mouse],
-  )
-  const canvasRef = useShaderCanvas(FRAGMENT_SHADER, uniforms)
+  }, [settings])
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
+      ref={containerRef}
       aria-hidden="true"
-      className="galaxy-canvas fixed inset-0 h-full w-full pointer-events-none"
+      className="galaxy-container pointer-events-none fixed inset-0 h-full w-full"
     />
   )
 }

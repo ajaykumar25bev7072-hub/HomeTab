@@ -71,7 +71,16 @@ function EngineRow({ engine, isActive, index, onSelect }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.94 }}
       transition={{ ...SPRING, delay: index * 0.035 }}
-      onClick={() => onSelect(engine.id)}
+      onMouseDown={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onSelect(engine.id)
+      }}
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onSelect(engine.id)
+      }}
       className={`flex w-full items-center gap-3 rounded-full px-2 py-1.5 text-left outline-none transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] ${
         isActive ? 'bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)]' : ''
       }`}
@@ -166,7 +175,7 @@ function SearchBar({ inputRef }) {
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="m3-glass relative flex h-14 w-full items-center gap-2 rounded-full px-5 text-[var(--md-on-surface)] shadow-2xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
+        className="m3-glass relative z-40 flex h-14 w-full items-center gap-2 rounded-full px-5 text-[var(--md-on-surface)] shadow-2xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
       >
         <label htmlFor="hometab-search" className="sr-only">
           Search

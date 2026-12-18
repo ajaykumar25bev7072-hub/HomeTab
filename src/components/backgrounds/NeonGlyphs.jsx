@@ -1,123 +1,225 @@
-import { useMemo } from 'react'
-import { hexToRgb, useShaderCanvas } from '../../utils/useShaderCanvas.js'
+import { useEffect, useRef } from 'react'
 import './NeonGlyphs.css'
 
 /**
- * Neon Glyphs — live shader background.
+ * Neon Glyphs — React Bits Letter Glitch canvas.
  *
- * A quiet field of small, thin glyphs over deep `#050508` sky. The grid has
- * wide spacing and low base opacity (0.22 to 0.35). A soft radial vignette
- * keeps the center dark behind the Clock and Search bar. A diagonal light
- * sweep in the user's accent hex (`color` prop) passes slowly across the page.
+ * A full-viewport grid of crisp monospace characters that randomly mutate and
+ * smoothly interpolate their color between dark emerald / slate tones and the
+ * user's accent color (`color` prop). A radial center vignette keeps the center
+ * Clock and Search bar readable over the animated glyphs.
+ *
+ * The animation pauses while the tab is hidden and cleans up on unmount.
  */
 
-const FRAGMENT_SHADER = `
-precision highp float;
+const CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$&*()-_+=/[]{};:<>.,'
+const FONT_SIZE = 16
+const CHAR_WIDTH = 10
+const CHAR_HEIGHT = 20
+const GLITCH_SPEED = 50
+const BACKGROUND = '#05070d'
 
-varying vec2 vUv;
-
-uniform float uTime;
-uniform vec2 uRes;
-uniform vec3 uColor;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+/** Parses '#rrggbb' into an [r, g, b] array, with a calm blue fallback. */
+function parseHex(hex) {
+  const safe = typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#3b82f6'
+  return [
+    parseInt(safe.slice(1, 3), 16),
+    parseInt(safe.slice(3, 5), 16),
+    parseInt(safe.slice(5, 7), 16),
+  ]
 }
 
-// Thin glyph shapes inside a cell. p is in [-0.5, 0.5].
-float glyph(vec2 p, float kind) {
-  vec2 a = abs(p);
-  float aa = 0.022;
-
-  if (kind < 0.25) {
-    // Small square frame.
-    float box = max(a.x, a.y);
-    return (1.0 - smoothstep(0.24 - aa, 0.24, box)) * smoothstep(0.17, 0.17 + aa, box);
-  }
-
-  if (kind < 0.5) {
-    // Plus.
-    float v = (1.0 - smoothstep(0.04 - aa, 0.04, a.x)) * (1.0 - smoothstep(0.24 - aa, 0.24, a.y));
-    float h = (1.0 - smoothstep(0.04 - aa, 0.04, a.y)) * (1.0 - smoothstep(0.24 - aa, 0.24, a.x));
-    return max(v, h);
-  }
-
-  if (kind < 0.75) {
-    // Diamond ring.
-    float d = a.x + a.y;
-    return (1.0 - smoothstep(0.34 - aa, 0.34, d)) * smoothstep(0.22, 0.22 + aa, d);
-  }
-
-  // X cross.
-  float d1 = abs(p.x - p.y) * 0.7071;
-  float d2 = abs(p.x + p.y) * 0.7071;
-  float x = max(
-    1.0 - smoothstep(0.04 - aa, 0.04, d1),
-    1.0 - smoothstep(0.04 - aa, 0.04, d2)
-  );
-  return x * (1.0 - smoothstep(0.25 - aa, 0.25, max(a.x, a.y)));
+function mixRgb(a, b, t) {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+  ]
 }
 
-void main() {
-  vec2 px = gl_FragCoord.xy;
-  float t = uTime;
-  float minRes = min(uRes.x, uRes.y);
-
-  // Wide grid: 56px cells, slow upward drift with a faint sway.
-  float cell = 56.0;
-  vec2 grid = px / cell;
-  grid.y += t * 0.28;
-  grid.x += sin(t * 0.22 + floor(grid.y) * 0.45) * 0.1;
-
-  vec2 id = floor(grid);
-  vec2 f = fract(grid) - 0.5;
-
-  float kind = hash(id);
-  float shape = glyph(f, kind);
-
-  // Base opacity stays between 0.22 and 0.35, with a slow, quiet breath.
-  float base = mix(0.22, 0.35, hash(id + 4.2));
-  float breath = 0.82 + 0.18 * sin(t * 0.55 + hash(id + 8.6) * 6.2831);
-  float alpha = base * breath;
-
-  // Diagonal light sweep in the accent color.
-  float along = (px.x + px.y) / max(uRes.x + uRes.y, 1.0);
-  float wavePos = fract(along * 1.15 - t * 0.055);
-  float wave = exp(-pow((wavePos - 0.5) * 5.5, 2.0));
-
-  // Deep #050508 sky.
-  vec3 col = vec3(0.0196, 0.0196, 0.0314);
-
-  // Glyph body: accent tint, lifted inside the sweep.
-  vec3 glyphColor = mix(uColor, vec3(1.0), 0.28 + 0.22 * wave);
-  col += glyphColor * shape * (alpha + wave * 0.42);
-  col += uColor * shape * wave * 0.1;
-
-  // Soft accent light from the sweep, very low.
-  col += uColor * wave * 0.022;
-
-  // Soft radial vignette: the center stays dark and readable.
-  float dist = length((px - 0.5 * uRes) / minRes);
-  float outer = 0.82 + 0.18 * (1.0 - smoothstep(0.3, 1.2, dist * 1.25));
-  float centerMask = smoothstep(0.12, 0.64, dist);
-  vec3 result = col * outer;
-  // Fade the glyphs near the center (dark sky base from the start).
-  vec3 sky = vec3(0.0196, 0.0196, 0.0314);
-  result = mix(sky, result, 0.22 + 0.78 * centerMask);
-
-  gl_FragColor = vec4(result, 1.0);
+/** Palette: dark emerald, dark slate, dim accent, accent and a light accent. */
+function buildPalette(hex) {
+  const accent = parseHex(hex)
+  return [
+    [27, 61, 51],
+    [43, 69, 57],
+    [51, 65, 85],
+    mixRgb(accent, [5, 7, 13], 0.45),
+    accent,
+    mixRgb(accent, [255, 255, 255], 0.35),
+  ]
 }
-`
+
+function randomChar() {
+  return CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)]
+}
+
+function randomColor(palette) {
+  return palette[Math.floor(Math.random() * palette.length)]
+}
 
 export default function NeonGlyphs({ color = '#3b82f6' }) {
-  const uniforms = useMemo(() => ({ uColor: hexToRgb(color) }), [color])
-  const canvasRef = useShaderCanvas(FRAGMENT_SHADER, uniforms)
+  const canvasRef = useRef(null)
+  const paletteRef = useRef(buildPalette(color))
 
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="neon-glyphs-canvas fixed inset-0 h-full w-full pointer-events-none"
-    />
-  )
+  useEffect(() => {
+    paletteRef.current = buildPalette(color)
+  }, [color])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return undefined
+
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) return undefined
+
+    let letters = []
+    let columns = 0
+    let rows = 0
+    let rafId = 0
+    let intervalId = 0
+    let lastTime = 0
+    let width = window.innerWidth
+    let height = window.innerHeight
+
+    const initLetters = () => {
+      const total = columns * rows
+      letters = new Array(total)
+      for (let i = 0; i < total; i++) {
+        const start = mixRgb([27, 61, 51], [5, 7, 13], 0.6)
+        letters[i] = {
+          char: randomChar(),
+          color: [...start],
+          target: randomColor(paletteRef.current),
+        }
+      }
+    }
+
+    const resize = () => {
+      width = Math.max(1, window.innerWidth)
+      height = Math.max(1, window.innerHeight)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+
+      canvas.width = Math.floor(width * dpr)
+      canvas.height = Math.floor(height * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+      columns = Math.ceil(width / CHAR_WIDTH)
+      rows = Math.ceil(height / CHAR_HEIGHT)
+
+      initLetters()
+      draw()
+    }
+
+    const draw = () => {
+      ctx.fillStyle = BACKGROUND
+      ctx.fillRect(0, 0, width, height)
+
+      ctx.font = `${FONT_SIZE}px ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace`
+      ctx.textBaseline = 'top'
+
+      for (let i = 0; i < letters.length; i++) {
+        const letter = letters[i]
+        const col = i % columns
+        const row = Math.floor(i / columns)
+        const x = col * CHAR_WIDTH + CHAR_WIDTH / 2
+        const y = row * CHAR_HEIGHT
+
+        ctx.fillStyle = `rgb(${letter.color[0]}, ${letter.color[1]}, ${letter.color[2]})`
+        ctx.fillText(letter.char, x, y)
+      }
+
+      // Radial center vignette: keeps the center Clock and Search bar crisp.
+      const cx = width / 2
+      const cy = height / 2
+      const radius = Math.hypot(width / 2, height / 2)
+      const vignette = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+      vignette.addColorStop(0, 'rgba(5, 7, 13, 0.72)')
+      vignette.addColorStop(1, 'rgba(5, 7, 13, 0.15)')
+      ctx.fillStyle = vignette
+      ctx.fillRect(0, 0, width, height)
+    }
+
+    const glitch = () => {
+      if (!letters.length) return
+      const palette = paletteRef.current
+      const count = Math.max(1, Math.floor(letters.length * 0.02))
+      for (let n = 0; n < count; n++) {
+        const index = Math.floor(Math.random() * letters.length)
+        const letter = letters[index]
+        if (!letter) continue
+        letter.char = randomChar()
+        letter.target = randomColor(palette)
+      }
+    }
+
+    const frame = (now) => {
+      rafId = 0
+      if (document.hidden) return
+
+      const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0.016
+      lastTime = now
+      // Smooth color interpolation: ease toward the target color.
+      const factor = 1 - Math.exp(-dt * 9)
+
+      for (let i = 0; i < letters.length; i++) {
+        const letter = letters[i]
+        const c = letter.color
+        const t = letter.target
+        c[0] += (t[0] - c[0]) * factor
+        c[1] += (t[1] - c[1]) * factor
+        c[2] += (t[2] - c[2]) * factor
+      }
+
+      draw()
+      rafId = requestAnimationFrame(frame)
+    }
+
+    const start = () => {
+      if (rafId || document.hidden) return
+      lastTime = 0
+      rafId = requestAnimationFrame(frame)
+    }
+
+    const stop = () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+
+    const startGlitch = () => {
+      if (intervalId) return
+      intervalId = window.setInterval(glitch, GLITCH_SPEED)
+    }
+
+    const stopGlitch = () => {
+      if (intervalId) window.clearInterval(intervalId)
+      intervalId = 0
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stop()
+        stopGlitch()
+      } else {
+        start()
+        startGlitch()
+      }
+    }
+
+    resize()
+    start()
+    startGlitch()
+
+    window.addEventListener('resize', resize)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      stop()
+      stopGlitch()
+      window.removeEventListener('resize', resize)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [])
+
+  return <canvas ref={canvasRef} aria-hidden="true" className="neon-glyphs-canvas" />
 }
