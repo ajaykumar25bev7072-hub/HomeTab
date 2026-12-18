@@ -15,6 +15,11 @@ const NeonGlyphs = lazy(() => import('./backgrounds/NeonGlyphs.jsx'))
  * 3. Selected live shader (Aurora by default)
  *
  * The shader color follows the user's accent color.
+ *
+ * Shader props:
+ * - Aurora accepts `colorStops` (three hex colors: outer, center, outer).
+ * - Galaxy accepts `color` (one accent hex) and drives its nebula and stars.
+ * - NeonGlyphs accepts `color` (one accent hex) and drives its glyph sweep.
  */
 export default function Background({
   image = '',
@@ -54,8 +59,9 @@ export default function Background({
   }, [revision])
 
   const safeShader = SHADER_IDS.includes(animatedBg) ? animatedBg : DEFAULT_SHADER
+  // Deep violet outer stops with the accent as the center stop.
   const auroraColors = useMemo(
-    () => [accentColor, '#38bdf8', accentColor],
+    () => ['#5227FF', accentColor, '#5227FF'],
     [accentColor],
   )
 

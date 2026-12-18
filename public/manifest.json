@@ -9,5 +9,12 @@
   "permissions": [
     "bookmarks",
     "sessions"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["link-preview-content.js"],
+      "run_at": "document_idle"
+    }
   ]
 }

@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react'
 /**
  * AnalogClock — pure SVG, no libraries.
  *
- * Styling follows the Material You surface tokens, so the face stays readable in
- * both themes: a tonal surface container, ticks in on-surface-variant, and bold
- * hands in the primary colour.
+ * Flagship Pixel Material You look: a 12-lobe scalloped flower silhouette
+ * filled with the tonal primary container and edged with a subtle primary rim.
+ * Hands are bold rounded pills: the hour hand uses on-primary-container, the
+ * minute hand uses primary, and the second hand is a crisp orange line with a
+ * pill tip. A clean pivot circle sits on top.
  *
  * The hands sweep smoothly (no ticking, no layout shift): angles are derived
  * from a requestAnimationFrame loop that recomputes fractions of a second, so
@@ -13,24 +15,33 @@ import { useEffect, useState } from 'react'
  * drawn inside a fixed 200×200 viewBox, so re-renders never change the layout.
  */
 
-const FACE =
-  'bg-[color-mix(in_srgb,var(--md-surface-container)_90%,transparent)] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] rounded-[28px] p-6'
+const CENTER = 100
+const LOBES = 12
+const BASE_RADIUS = 86
+const LOBE_DEPTH = 6
+const SAMPLES = 240
+
+/** Builds the closed 12-lobe scalloped flower silhouette path. */
+function buildScallopPath() {
+  const points = []
+
+  for (let i = 0; i < SAMPLES; i++) {
+    const theta = (i / SAMPLES) * Math.PI * 2
+    const radius = BASE_RADIUS + LOBE_DEPTH * Math.cos(LOBES * theta)
+    const x = CENTER + radius * Math.sin(theta)
+    const y = CENTER - radius * Math.cos(theta)
+    points.push(`${x.toFixed(2)} ${y.toFixed(2)}`)
+  }
+
+  return `M ${points.join(' L ')} Z`
+}
+
+const SCALLOP_PATH = buildScallopPath()
 
 // Bearings of the hand lines, drawn pointing at 12 from the (100, 100) center.
-const HOUR_HAND = { x1: 100, y1: 112, x2: 100, y2: 62 }
-const MINUTE_HAND = { x1: 100, y1: 112, x2: 100, y2: 46 }
-const SECOND_HAND = { x1: 100, y1: 122, x2: 100, y2: 32 }
-
-const HOUR_TICKS = Array.from({ length: 12 }, (_, i) => i * 30)
-const MINUTE_TICKS = Array.from({ length: 60 }, (_, i) => i * 6).filter((a) => a % 30 !== 0)
-
-// Numerals only at the quarter points, matching the minimalist aesthetic.
-const NUMERALS = [
-  { label: '12', x: 100, y: 37 },
-  { label: '3', x: 163, y: 100 },
-  { label: '6', x: 100, y: 163 },
-  { label: '9', x: 37, y: 100 },
-]
+const HOUR_HAND = { x1: 100, y1: 108, x2: 100, y2: 64 }
+const MINUTE_HAND = { x1: 100, y1: 110, x2: 100, y2: 44 }
+const SECOND_HAND = { x1: 100, y1: 118, x2: 100, y2: 36 }
 
 /**
  * Continuous hand angles in degrees, from sub-second precision so the sweep is
@@ -66,94 +77,55 @@ export default function AnalogClock() {
   }, [])
 
   return (
-    <div className={`${FACE} flex items-center justify-center shadow-2xl select-none`}>
+    <div className="flex items-center justify-center select-none drop-shadow-xl">
       <svg
         viewBox="0 0 200 200"
-        className="w-44 sm:w-48 drop-shadow-lg"
+        className="w-44 sm:w-48"
         aria-hidden="true"
         focusable="false"
       >
-        {/* Face */}
-        <circle cx="100" cy="100" r="90" className="fill-[var(--md-surface-container)]" />
-        <circle
-          cx="100"
-          cy="100"
-          r="90"
-          className="fill-none stroke-[var(--md-on-surface-variant)] opacity-25"
+        {/* Scalloped Material You flower face */}
+        <path
+          d={SCALLOP_PATH}
+          className="fill-[var(--md-primary-container)] stroke-[var(--md-primary)]"
           strokeWidth="1.5"
+          strokeOpacity="0.35"
+          strokeLinejoin="round"
         />
 
-        {/* Minute + hour tick marks */}
-        {MINUTE_TICKS.map((angle) => (
-          <line
-            key={`min-${angle}`}
-            x1="100"
-            y1="17"
-            x2="100"
-            y2="23"
-            transform={`rotate(${angle} 100 100)`}
-            className="stroke-[var(--md-on-surface-variant)] opacity-50"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        ))}
-        {HOUR_TICKS.map((angle) => (
-          <line
-            key={`hour-${angle}`}
-            x1="100"
-            y1="16"
-            x2="100"
-            y2="27"
-            transform={`rotate(${angle} 100 100)`}
-            className="stroke-[var(--md-on-surface-variant)]"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        ))}
-
-        {/* Quarter-point numerals */}
-        {NUMERALS.map(({ label, x, y }) => (
-          <text
-            key={label}
-            x={x}
-            y={y}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="13"
-            className="fill-[var(--md-on-surface-variant)] font-medium"
-          >
-            {label}
-          </text>
-        ))}
-
-        {/* Hands — rotated about the clock center, in order: hour, minute, second */}
+        {/* Hour hand — bold rounded pill in on-primary-container */}
         <line
           {...HOUR_HAND}
           transform={`rotate(${angles.hour} 100 100)`}
-          className="stroke-[var(--md-primary)]"
-          strokeWidth="7"
+          className="stroke-[var(--md-on-primary-container)]"
+          strokeWidth="11"
           strokeLinecap="round"
         />
+
+        {/* Minute hand — bold rounded pill in primary */}
         <line
           {...MINUTE_HAND}
           transform={`rotate(${angles.minute} 100 100)`}
           className="stroke-[var(--md-primary)]"
-          strokeWidth="5"
+          strokeWidth="8"
           strokeLinecap="round"
         />
 
-        {/* Second hand stays thin so it stands apart from the two bold hands */}
-        <line
-          {...SECOND_HAND}
-          transform={`rotate(${angles.second} 100 100)`}
-          className="stroke-[var(--md-primary)] opacity-60"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+        {/* Second hand — crisp orange line with a pill tip */}
+        <g transform={`rotate(${angles.second} 100 100)`}>
+          <line
+            {...SECOND_HAND}
+            className="stroke-[#f97316]"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          <circle cx="100" cy="36" r="3.5" className="fill-[#f97316]" />
+        </g>
 
-        {/* Hub caps */}
-        <circle cx="100" cy="100" r="5" className="fill-[var(--md-primary)]" />
-        <circle cx="100" cy="100" r="2" className="fill-[var(--md-surface-container-high)]" />
+        {/* Center pivot */}
+        <circle cx="100" cy="100" r="7" className="fill-[var(--md-primary)]" />
+        <circle cx="100" cy="100" r="2.5" className="fill-[var(--md-surface-container-high)]" />
+        <circle cx="100" cy="100" r="1.6" className="fill-[#f97316]" />
       </svg>
     </div>
   )

@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Check, Copy, FileText, Link2, X } from 'lucide-react'
+import {
+  Check,
+  Copy,
+  FileText,
+  Link2,
+  X,
+} from 'lucide-react'
 
 const TEXT_EXTENSIONS = new Set([
   'txt',
@@ -21,6 +27,20 @@ const TEXT_EXTENSIONS = new Set([
 ])
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg'])
+
+/** Office formats that the Google Docs Viewer can show in an iframe. */
+const REMOTE_OFFICE_EXTENSIONS = new Set([
+  'docx',
+  'doc',
+  'pptx',
+  'ppt',
+  'xlsx',
+  'xls',
+])
+
+/** Fixed slide size used by the PPTX renderer before responsive scaling. */
+const PPTX_WIDTH = 960
+const PPTX_HEIGHT = 540
 
 function getExtension(fileName) {
   const lastDot = fileName.lastIndexOf('.')
@@ -51,12 +71,75 @@ function readAsText(file) {
 }
 
 function getCellText(value) {
-  return value == null ? '' : String(value)
+  if (value == null) return ''
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? '' : value.toLocaleDateString()
+  }
+  return String(value)
+}
+
+/** Removes the file extension from a name. */
+function stripExtension(fileName) {
+  const lastDot = fileName.lastIndexOf('.')
+  return lastDot <= 0 ? fileName : fileName.slice(0, lastDot)
 }
 
 /**
- * Checks a typed link. Returns a viewer target for a PDF or image link,
- * or an error message for anything else.
+ * Splits CSV text into rows of cells. Handles quoted cells, escaped quotes
+ * (""), embedded commas and both LF and CRLF line endings.
+ */
+function parseCsv(text) {
+  const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const rows = []
+  let row = []
+  let cell = ''
+  let inQuotes = false
+
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index]
+
+    if (inQuotes) {
+      if (char === '"') {
+        if (source[index + 1] === '"') {
+          cell += '"'
+          index += 1
+        } else {
+          inQuotes = false
+        }
+      } else {
+        cell += char
+      }
+      continue
+    }
+
+    if (char === '"') {
+      inQuotes = true
+    } else if (char === ',') {
+      row.push(cell)
+      cell = ''
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[index + 1] === '\n') index += 1
+      row.push(cell)
+      rows.push(row)
+      row = []
+      cell = ''
+    } else {
+      cell += char
+    }
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell)
+    rows.push(row)
+  }
+
+  // Drop rows that are fully empty, such as trailing blank lines.
+  return rows.filter((cells) => cells.some((value) => value.trim() !== ''))
+}
+
+/**
+ * Checks a typed link. Returns a viewer target for a PDF, an image or an
+ * Office document, or an error message for anything else.
  */
 function readRemoteLink(rawValue) {
   const raw = rawValue.trim()
@@ -76,7 +159,11 @@ function readRemoteLink(rawValue) {
   const extension = getExtension(parsedUrl.pathname)
   const isPdf = extension === 'pdf'
   const isImage = IMAGE_EXTENSIONS.has(extension)
-  if (!isPdf && !isImage) return { error: 'This link is not a PDF or an image.' }
+  const isOffice = REMOTE_OFFICE_EXTENSIONS.has(extension)
+
+  if (!isPdf && !isImage && !isOffice) {
+    return { error: 'This link is not a PDF, an image or an Office document.' }
+  }
 
   const rawName = parsedUrl.pathname.split('/').filter(Boolean).pop() || 'Linked file'
   let name
@@ -86,158 +173,245 @@ function readRemoteLink(rawValue) {
     name = rawName
   }
 
+  let kind = 'embed'
+  let type = 'application/octet-stream'
+  if (isPdf) {
+    kind = 'pdf'
+    type = 'application/pdf'
+  } else if (isImage) {
+    kind = 'image'
+    type = `image/${extension === 'jpg' ? 'jpeg' : extension}`
+  } else if (extension === 'docx') {
+    type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  } else if (extension === 'pptx') {
+    type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+  } else if (extension === 'xlsx') {
+    type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  }
+
   return {
     url: parsedUrl.href,
-    kind: isPdf ? 'pdf' : 'image',
+    kind,
     file: {
       name,
       // A remote file has no local size, so the header shows the type only.
       size: null,
-      type: isPdf ? 'application/pdf' : `image/${extension === 'jpg' ? 'jpeg' : extension}`,
+      type,
     },
   }
 }
 
-export default function FileViewerModal({ isOpen, onClose, initialFile = null }) {
+/** The Google Docs Viewer URL for a remote Office document. */
+function getGoogleViewerUrl(url) {
+  return `https://docs.google.com/gview?url=${encodeURIComponent(url)}&embedded=true`
+}
+
+export default function FileViewerModal({
+  isOpen,
+  onClose,
+  initialFile = null,
+  initialUrl = '',
+}) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState({ kind: 'empty' })
   const [activeSheet, setActiveSheet] = useState('')
-  const [slideIndex, setSlideIndex] = useState(0)
   const [copied, setCopied] = useState(false)
   const [objectUrl, setObjectUrl] = useState('')
   const [urlInput, setUrlInput] = useState('')
   const [urlError, setUrlError] = useState('')
   const docxContainerRef = useRef(null)
+  const pptxContainerRef = useRef(null)
+  const pptxPreviewerRef = useRef(null)
   const processingIdRef = useRef(0)
+  const handledUrlRef = useRef('')
 
-  const processFile = useCallback(async (nextFile) => {
-    if (!nextFile) return
+  /** Destroys the live PPTX renderer and clears its DOM node. */
+  const cleanupPptx = useCallback(() => {
+    const previewer = pptxPreviewerRef.current
+    pptxPreviewerRef.current = null
 
-    const processingId = ++processingIdRef.current
-    const extension = getExtension(nextFile.name)
-    const mimeType = nextFile.type || 'application/octet-stream'
-    setFile(nextFile)
-    setPreview({ kind: 'loading' })
-    setActiveSheet('')
-    setSlideIndex(0)
-    setCopied(false)
-    setUrlError('')
-    setObjectUrl(URL.createObjectURL(nextFile))
+    if (previewer) {
+      try {
+        previewer.destroy?.()
+      } catch {
+        // Ignore cleanup errors from a half-rendered deck.
+      }
+    }
 
-    const isCurrentRequest = () => processingId === processingIdRef.current
+    if (pptxContainerRef.current) pptxContainerRef.current.replaceChildren()
+  }, [])
 
-    try {
-      if (extension === 'pdf' || mimeType === 'application/pdf') {
+  const processFile = useCallback(
+    async (nextFile) => {
+      if (!nextFile) return
+
+      const processingId = ++processingIdRef.current
+      const extension = getExtension(nextFile.name)
+      const mimeType = nextFile.type || 'application/octet-stream'
+      cleanupPptx()
+      setFile(nextFile)
+      setPreview({ kind: 'loading' })
+      setActiveSheet('')
+      setCopied(false)
+      setUrlError('')
+      setObjectUrl(URL.createObjectURL(nextFile))
+
+      const isCurrentRequest = () => processingId === processingIdRef.current
+
+      try {
+        if (extension === 'pdf' || mimeType === 'application/pdf') {
+          setPreview({ kind: 'pdf' })
+          return
+        }
+
+        if (extension === 'docx') {
+          const [docxPreview, arrayBuffer] = await Promise.all([
+            import('docx-preview'),
+            nextFile.arrayBuffer(),
+          ])
+          if (!isCurrentRequest()) return
+
+          const container = docxContainerRef.current
+          if (!container) throw new Error('The document preview is not available.')
+          container.replaceChildren()
+          await docxPreview.renderAsync(arrayBuffer, container)
+          if (isCurrentRequest()) setPreview({ kind: 'docx' })
+          return
+        }
+
+        if (extension === 'pptx') {
+          const [pptxModule, arrayBuffer] = await Promise.all([
+            import('pptx-preview'),
+            nextFile.arrayBuffer(),
+          ])
+          if (!isCurrentRequest()) return
+
+          const container = pptxContainerRef.current
+          if (!container) throw new Error('The presentation preview is not available.')
+          container.replaceChildren()
+
+          const previewer = pptxModule.init(container, {
+            width: PPTX_WIDTH,
+            height: PPTX_HEIGHT,
+          })
+          await previewer.preview(arrayBuffer)
+
+          if (!isCurrentRequest()) {
+            try {
+              previewer.destroy?.()
+            } catch {
+              // Ignore cleanup errors from a stale deck.
+            }
+            container.replaceChildren()
+            return
+          }
+
+          pptxPreviewerRef.current = previewer
+          setPreview({ kind: 'powerpoint' })
+          return
+        }
+
+        if (extension === 'xlsx') {
+          const excelModule = await import('read-excel-file/browser')
+          if (!isCurrentRequest()) return
+
+          const workbookSheets = await excelModule.default(nextFile)
+          if (!isCurrentRequest()) return
+
+          const sheets = workbookSheets.map((sheet) => ({
+            name: sheet.sheet,
+            rows: sheet.data,
+          }))
+          setActiveSheet(sheets[0]?.name ?? '')
+          setPreview({ kind: 'spreadsheet', sheets })
+          return
+        }
+
+        if (extension === 'csv') {
+          const rawText = await readAsText(nextFile)
+          if (!isCurrentRequest()) return
+
+          const rows = parseCsv(rawText)
+          const sheetName = stripExtension(nextFile.name) || 'Sheet 1'
+          setActiveSheet(sheetName)
+          setPreview({ kind: 'spreadsheet', sheets: [{ name: sheetName, rows }] })
+          return
+        }
+
+        if (extension === 'xls') {
+          setPreview({
+            kind: 'error',
+            message: 'Legacy .xls files are not supported. Save the file as .xlsx to preview it.',
+          })
+          return
+        }
+
+        if (
+          mimeType.startsWith('image/') ||
+          mimeType.startsWith('audio/') ||
+          mimeType.startsWith('video/')
+        ) {
+          setPreview({ kind: 'media', mediaType: mimeType.split('/')[0] })
+          return
+        }
+
+        if (TEXT_EXTENSIONS.has(extension)) {
+          const rawText = await readAsText(nextFile)
+          if (!isCurrentRequest()) return
+
+          let text = rawText
+          if (extension === 'json') {
+            try {
+              text = JSON.stringify(JSON.parse(rawText), null, 2)
+            } catch {
+              text = rawText
+            }
+          }
+          setPreview({ kind: 'text', text })
+          return
+        }
+
+        setPreview({ kind: 'fallback' })
+      } catch (error) {
+        if (isCurrentRequest()) {
+          setPreview({
+            kind: 'error',
+            message: error instanceof Error ? error.message : 'Unable to preview this file.',
+          })
+        }
+      }
+    },
+    [cleanupPptx],
+  )
+
+  const openRemoteTarget = useCallback(
+    (target) => {
+      processingIdRef.current += 1
+      cleanupPptx()
+      setUrlError('')
+      setFile(target.file)
+      setActiveSheet('')
+      setCopied(false)
+      if (docxContainerRef.current) docxContainerRef.current.replaceChildren()
+
+      if (target.kind === 'pdf') {
+        // No copy is made: the browser loads the link itself.
+        setObjectUrl(target.url)
         setPreview({ kind: 'pdf' })
         return
       }
 
-      if (extension === 'docx') {
-        const [docxPreview, arrayBuffer] = await Promise.all([
-          import('docx-preview'),
-          nextFile.arrayBuffer(),
-        ])
-        if (!isCurrentRequest()) return
-
-        const container = docxContainerRef.current
-        if (!container) throw new Error('The document preview is not available.')
-        container.replaceChildren()
-        await docxPreview.renderAsync(arrayBuffer, container)
-        if (isCurrentRequest()) setPreview({ kind: 'docx' })
+      if (target.kind === 'image') {
+        setObjectUrl(target.url)
+        setPreview({ kind: 'media', mediaType: 'image' })
         return
       }
 
-      if (['xlsx', 'xls', 'csv'].includes(extension)) {
-        const [xlsxModule, arrayBuffer] = await Promise.all([
-          import('xlsx'),
-          nextFile.arrayBuffer(),
-        ])
-        if (!isCurrentRequest()) return
-
-        const workbook = xlsxModule.read(arrayBuffer, { type: 'array' })
-        const sheets = workbook.SheetNames.map((name) => ({
-          name,
-          rows: xlsxModule.utils.sheet_to_json(workbook.Sheets[name], {
-            header: 1,
-            defval: '',
-            raw: false,
-          }),
-        }))
-        setActiveSheet(sheets[0]?.name ?? '')
-        setPreview({ kind: 'spreadsheet', sheets })
-        return
-      }
-
-      if (extension === 'pptx') {
-        const [jszipModule, arrayBuffer] = await Promise.all([
-          import('jszip'),
-          nextFile.arrayBuffer(),
-        ])
-        if (!isCurrentRequest()) return
-
-        const JSZip = jszipModule.default
-        const archive = await JSZip.loadAsync(arrayBuffer)
-        const slideFiles = Object.keys(archive.files)
-          .map((path) => {
-            const match = path.match(/^ppt\/slides\/slide(\d+)\.xml$/)
-            return match ? { path, number: Number(match[1]) } : null
-          })
-          .filter(Boolean)
-          .sort((left, right) => left.number - right.number)
-        const slides = await Promise.all(
-          slideFiles.map(async ({ path }) => {
-            const xml = await archive.file(path).async('text')
-            const document = new DOMParser().parseFromString(xml, 'application/xml')
-            return Array.from(
-              document.getElementsByTagNameNS(
-                'http://schemas.openxmlformats.org/drawingml/2006/main',
-                't',
-              ),
-            )
-              .map((run) => run.textContent || '')
-              .filter(Boolean)
-          }),
-        )
-        if (!isCurrentRequest()) return
-        setPreview({ kind: 'powerpoint', slides })
-        return
-      }
-
-      if (
-        mimeType.startsWith('image/') ||
-        mimeType.startsWith('audio/') ||
-        mimeType.startsWith('video/')
-      ) {
-        setPreview({ kind: 'media', mediaType: mimeType.split('/')[0] })
-        return
-      }
-
-      if (TEXT_EXTENSIONS.has(extension)) {
-        const rawText = await readAsText(nextFile)
-        if (!isCurrentRequest()) return
-
-        let text = rawText
-        if (extension === 'json') {
-          try {
-            text = JSON.stringify(JSON.parse(rawText), null, 2)
-          } catch {
-            text = rawText
-          }
-        }
-        setPreview({ kind: 'text', text })
-        return
-      }
-
-      setPreview({ kind: 'fallback' })
-    } catch (error) {
-      if (isCurrentRequest()) {
-        setPreview({
-          kind: 'error',
-          message: error instanceof Error ? error.message : 'Unable to preview this file.',
-        })
-      }
-    }
-  }, [])
+      setObjectUrl(getGoogleViewerUrl(target.url))
+      setPreview({ kind: 'embed' })
+    },
+    [cleanupPptx],
+  )
 
   const onDrop = useCallback(
     (acceptedFiles) => processFile(acceptedFiles[0]),
@@ -258,6 +432,24 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
     return () => window.clearTimeout(timer)
   }, [isOpen, initialFile, processFile])
 
+  // A link from the page badge or a `?previewUrl=` query opens here.
+  useEffect(() => {
+    if (!isOpen || initialFile || !initialUrl) return undefined
+    if (handledUrlRef.current === initialUrl) return undefined
+
+    const timer = window.setTimeout(() => {
+      const target = readRemoteLink(initialUrl)
+      if (target.error) {
+        setUrlError(target.error)
+        setPreview({ kind: 'empty' })
+        return
+      }
+      handledUrlRef.current = initialUrl
+      openRemoteTarget(target)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [isOpen, initialFile, initialUrl, openRemoteTarget])
+
   useEffect(() => {
     if (!objectUrl) return undefined
     return () => {
@@ -265,26 +457,52 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
     }
   }, [objectUrl])
 
+  // Free the PPTX renderer when the modal unmounts.
+  useEffect(() => () => cleanupPptx(), [cleanupPptx])
+
+  // Scale the 960×540 deck down so it fits the modal on smaller screens.
+  useEffect(() => {
+    if (!isOpen || preview.kind !== 'powerpoint') return undefined
+    const container = pptxContainerRef.current
+    if (!container) return undefined
+
+    const applyScale = () => {
+      const wrapper = container.querySelector('.pptx-preview-wrapper')
+      if (!(wrapper instanceof HTMLElement)) return
+      const available = container.clientWidth
+      const scale = Math.min(1, Math.max(0.3, (available - 8) / PPTX_WIDTH))
+      wrapper.style.zoom = String(scale)
+    }
+
+    applyScale()
+    const observer = new ResizeObserver(applyScale)
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [isOpen, preview.kind])
+
   const closeViewer = useCallback(() => {
     processingIdRef.current += 1
+    handledUrlRef.current = ''
+    cleanupPptx()
     setFile(null)
     setPreview({ kind: 'empty' })
     setObjectUrl('')
     setActiveSheet('')
-    setSlideIndex(0)
     setCopied(false)
     setUrlInput('')
     setUrlError('')
     if (docxContainerRef.current) docxContainerRef.current.replaceChildren()
     onClose?.()
-  }, [onClose])
+  }, [cleanupPptx, onClose])
 
+  // Escape closes the viewer.
   useEffect(() => {
     if (!isOpen) return undefined
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') closeViewer()
     }
+
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, closeViewer])
@@ -296,19 +514,7 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
       setUrlError(target.error)
       return
     }
-
-    processingIdRef.current += 1
-    setUrlError('')
-    setFile(target.file)
-    setActiveSheet('')
-    setSlideIndex(0)
-    setCopied(false)
-    // No copy is made: the browser loads the link itself.
-    setObjectUrl(target.url)
-    setPreview(
-      target.kind === 'pdf' ? { kind: 'pdf' } : { kind: 'media', mediaType: 'image' },
-    )
-    if (docxContainerRef.current) docxContainerRef.current.replaceChildren()
+    openRemoteTarget(target)
   }
 
   const copyText = async () => {
@@ -333,6 +539,9 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
     preview.kind === 'spreadsheet'
       ? preview.sheets.find((sheet) => sheet.name === activeSheet)
       : null
+  const fileExtension = file ? getExtension(file.name) : ''
+  const isPptxActive =
+    preview.kind === 'powerpoint' || (preview.kind === 'loading' && fileExtension === 'pptx')
   // A link click must never open the file picker from the dropzone behind it.
   const stopDropzoneClick = (event) => event.stopPropagation()
 
@@ -416,7 +625,7 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
               className="flex w-full max-w-xl flex-col items-center gap-2 sm:flex-row"
             >
               <label htmlFor="file-viewer-url" className="sr-only">
-                Direct PDF or image URL
+                Direct PDF, image or Office document URL
               </label>
               <div className="m3-glass flex h-12 w-full flex-1 items-center gap-2 rounded-full px-4">
                 <Link2
@@ -435,7 +644,7 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
                     setUrlInput(event.target.value)
                     if (urlError) setUrlError('')
                   }}
-                  placeholder="Or paste a direct PDF / image URL..."
+                  placeholder="Or paste a direct file link..."
                   className="h-full w-full bg-transparent text-sm text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)] focus:outline-none"
                 />
               </div>
@@ -459,9 +668,15 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
               ref={docxContainerRef}
               className={`min-h-0 flex-1 overflow-auto rounded-2xl bg-white p-4 text-black sm:p-8 ${
                 preview.kind === 'docx' ||
-                (preview.kind === 'loading' && getExtension(file.name) === 'docx')
+                (preview.kind === 'loading' && fileExtension === 'docx')
                   ? ''
                   : 'hidden'
+              }`}
+            />
+            <div
+              ref={pptxContainerRef}
+              className={`flex min-h-0 flex-1 justify-center overflow-auto rounded-2xl bg-[var(--md-surface-container)] p-2 sm:p-4 ${
+                isPptxActive ? '' : 'hidden'
               }`}
             />
             {preview.kind === 'loading' && (
@@ -478,6 +693,15 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
               <iframe
                 title={`PDF preview: ${file.name}`}
                 src={objectUrl}
+                className="h-full min-h-0 w-full flex-1 rounded-2xl bg-white"
+              />
+            )}
+            {preview.kind === 'embed' && objectUrl && (
+              <iframe
+                title={`Document preview: ${file.name}`}
+                src={objectUrl}
+                allow="fullscreen"
+                referrerPolicy="no-referrer"
                 className="h-full min-h-0 w-full flex-1 rounded-2xl bg-white"
               />
             )}
@@ -554,56 +778,6 @@ export default function FileViewerModal({ isOpen, onClose, initialFile = null })
                     </p>
                   )}
                 </div>
-              </div>
-            )}
-            {preview.kind === 'powerpoint' && (
-              <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 rounded-2xl bg-[var(--md-surface)] p-6 text-center">
-                {preview.slides.length ? (
-                  <div className="w-full max-w-3xl rounded-2xl border border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)] bg-[var(--md-surface-container)] p-6 text-left shadow-lg sm:p-10">
-                    {preview.slides[slideIndex]?.length ? (
-                      <ul className="space-y-3">
-                        {preview.slides[slideIndex].map((line, index) => (
-                          <li key={`${index}-${line}`} className="text-lg">
-                            {line}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-[var(--md-on-surface-variant)]">
-                        This slide contains no text.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-sm text-[var(--md-on-surface-variant)]">
-                    No slides were found in this presentation.
-                  </p>
-                )}
-                {preview.slides.length > 0 && (
-                  <div className="flex items-center gap-4">
-                    <button
-                      type="button"
-                      disabled={slideIndex === 0}
-                      onClick={() => setSlideIndex((index) => Math.max(0, index - 1))}
-                      className="rounded-full bg-[var(--md-primary-container)] px-5 py-2 text-sm text-[var(--md-on-primary-container)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Previous
-                    </button>
-                    <span className="min-w-24 text-sm text-[var(--md-on-surface-variant)]">
-                      Slide {slideIndex + 1} of {preview.slides.length}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={slideIndex === preview.slides.length - 1}
-                      onClick={() =>
-                        setSlideIndex((index) => Math.min(preview.slides.length - 1, index + 1))
-                      }
-                      className="rounded-full bg-[var(--md-primary-container)] px-5 py-2 text-sm text-[var(--md-on-primary-container)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
               </div>
             )}
             {preview.kind === 'text' && (

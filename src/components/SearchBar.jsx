@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, Search, Sparkles } from 'lucide-react'
+import { Check, ChevronDown, Search, Sparkles } from 'lucide-react'
 import FaviconBadge from './FaviconBadge.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 import { DEFAULT_AI_TOOLS } from '../constants/links.js'
@@ -60,6 +60,37 @@ function AiToolRow({ title, url, index }) {
   )
 }
 
+/** One row in the search engine menu: favicon, name and active checkmark. */
+function EngineRow({ engine, isActive, index, onSelect }) {
+  return (
+    <motion.button
+      type="button"
+      role="menuitemradio"
+      aria-checked={isActive}
+      initial={{ opacity: 0, y: -6, scale: 0.94 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -6, scale: 0.94 }}
+      transition={{ ...SPRING, delay: index * 0.035 }}
+      onClick={() => onSelect(engine.id)}
+      className={`flex w-full items-center gap-3 rounded-full px-2 py-1.5 text-left outline-none transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] ${
+        isActive ? 'bg-[color-mix(in_srgb,var(--md-primary)_10%,transparent)]' : ''
+      }`}
+    >
+      <FaviconBadge url={engine.url} size="sm" />
+
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--md-on-surface)]">
+        {engine.label}
+      </span>
+
+      {isActive && (
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+          <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
+        </span>
+      )}
+    </motion.button>
+  )
+}
+
 /**
  * @param {object} props
  * @param {import('react').RefObject<HTMLInputElement>} [props.inputRef] - lets App focus the field
@@ -69,8 +100,11 @@ function SearchBar({ inputRef }) {
   const [searchEngine, setSearchEngine] = useLocalStorage('searchEngine', 'google')
   const [storedAiTools] = useLocalStorage('aiTools', DEFAULT_AI_TOOLS)
   const [isAiOpen, setIsAiOpen] = useState(false)
+  const [isEngineOpen, setIsEngineOpen] = useState(false)
 
   const aiTools = Array.isArray(storedAiTools) ? storedAiTools : DEFAULT_AI_TOOLS
+  const activeEngine =
+    SEARCH_ENGINES.find((engine) => engine.id === searchEngine) ?? SEARCH_ENGINES[0]
 
   // Rejected links are dropped before rendering, same rule as the speed dial.
   const validTools = aiTools
@@ -88,30 +122,41 @@ function SearchBar({ inputRef }) {
     [query, searchEngine],
   )
 
-  // Escape closes the AI dropdown, the same way it closes the speed dial.
+  // Escape closes whichever dropdown is open.
   useEffect(() => {
-    if (!isAiOpen) return undefined
+    if (!isAiOpen && !isEngineOpen) return undefined
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') setIsAiOpen(false)
+      if (event.key === 'Escape') {
+        setIsAiOpen(false)
+        setIsEngineOpen(false)
+      }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAiOpen])
+  }, [isAiOpen, isEngineOpen])
+
+  const selectEngine = (engineId) => {
+    setSearchEngine(engineId)
+    setIsEngineOpen(false)
+  }
 
   return (
     <div className="relative mx-auto mt-0 w-full max-w-2xl">
-      {/* Invisible click-away catcher for the AI dropdown. */}
+      {/* Invisible click-away catcher for the open dropdown. */}
       <AnimatePresence>
-        {isAiOpen && (
+        {(isAiOpen || isEngineOpen) && (
           <motion.div
-            key="search-ai-backdrop"
+            key="search-dropdown-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            onClick={() => setIsAiOpen(false)}
+            onClick={() => {
+              setIsAiOpen(false)
+              setIsEngineOpen(false)
+            }}
             aria-hidden="true"
             className="fixed inset-0 z-30"
           />
@@ -145,38 +190,64 @@ function SearchBar({ inputRef }) {
           className="min-w-0 flex-1 bg-transparent px-1 text-base font-normal text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)] focus:outline-none"
         />
 
-        {/* Engine switcher chip. */}
+        {/* Custom frosted search engine selector. */}
         <span className="relative flex shrink-0 items-center">
-          <label htmlFor="hometab-search-engine" className="sr-only">
-            Search engine
-          </label>
-          <select
+          <button
+            type="button"
             id="hometab-search-engine"
-            value={searchEngine}
-            onChange={(event) => setSearchEngine(event.target.value)}
-            className="h-8 cursor-pointer appearance-none rounded-full border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_90%,transparent)] py-0 pl-3 pr-7 text-xs font-medium text-[var(--md-on-surface)] transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+            aria-label={`Search engine: ${activeEngine.label}`}
+            aria-haspopup="menu"
+            aria-expanded={isEngineOpen}
+            onClick={() => {
+              setIsAiOpen(false)
+              setIsEngineOpen((open) => !open)
+            }}
+            className="m3-glass flex h-9 cursor-pointer items-center gap-1.5 rounded-full pl-1.5 pr-2.5 text-xs font-medium text-[var(--md-on-surface)] transition-all duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >
-            {SEARCH_ENGINES.map((engine) => (
-              <option
-                key={engine.id}
-                value={engine.id}
-                className="bg-[var(--md-surface-container)] text-[var(--md-on-surface)]"
+            <FaviconBadge url={activeEngine.url} size="sm" />
+            <span className="hidden sm:inline">{activeEngine.label}</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 text-[var(--md-on-surface-variant)] transition-transform duration-200 ${
+                isEngineOpen ? 'rotate-180' : ''
+              }`}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          </button>
+
+          <AnimatePresence>
+            {isEngineOpen && (
+              <motion.div
+                key="search-engine-menu"
+                role="menu"
+                aria-label="Search engines"
+                initial={{ opacity: 0, y: -10, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.94 }}
+                transition={SPRING}
+                className="m3-glass absolute right-0 top-[calc(100%+0.75rem)] z-40 w-56 origin-top-right rounded-[24px] p-2 shadow-2xl"
               >
-                {engine.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[var(--md-on-surface-variant)]"
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+                {SEARCH_ENGINES.map((engine, index) => (
+                  <EngineRow
+                    key={engine.id}
+                    engine={engine}
+                    isActive={engine.id === activeEngine.id}
+                    index={index}
+                    onSelect={selectEngine}
+                  />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </span>
 
         {/* AI tools button, far right. */}
         <button
           type="button"
-          onClick={() => setIsAiOpen((open) => !open)}
+          onClick={() => {
+            setIsEngineOpen(false)
+            setIsAiOpen((open) => !open)
+          }}
           aria-label={isAiOpen ? 'Close AI tools' : 'Open AI tools'}
           aria-expanded={isAiOpen}
           aria-haspopup="menu"
@@ -198,7 +269,7 @@ function SearchBar({ inputRef }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={SPRING}
-            className="absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] border border-[color-mix(in_srgb,var(--md-outline-variant)_40%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_95%,transparent)] p-2 shadow-2xl backdrop-blur-xl"
+            className="m3-glass absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] p-2 shadow-2xl"
           >
             {validTools.length > 0 ? (
               validTools.map((tool, index) => (

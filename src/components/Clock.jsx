@@ -152,13 +152,13 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
               </span>
             </div>
 
-            {/* Middle: tonal time, hours on primary, minutes on surface. */}
+            {/* Middle: all four digits in crisp on-surface, never low-contrast. */}
             <div className="mt-3 flex items-start justify-center">
               <time
                 dateTime={`${hoursText}:${minutesText}`}
                 className="flex items-start font-['Google_Sans_Flex'] text-7xl font-bold leading-none tracking-tighter tabular-nums lg:text-8xl"
               >
-                <span className="text-[var(--md-primary)]">{hoursText}</span>
+                <span className="text-[var(--md-on-surface)]">{hoursText}</span>
                 <motion.span
                   aria-hidden="true"
                   className="px-0.5 text-[var(--md-on-surface-variant)]"

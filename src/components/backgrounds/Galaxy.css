@@ -1,0 +1,9 @@
+/* Galaxy shader canvas: full-viewport, non-interactive layer. */
+.galaxy-canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

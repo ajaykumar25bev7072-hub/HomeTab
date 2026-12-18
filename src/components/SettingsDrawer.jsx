@@ -25,18 +25,17 @@ import { getSetting, setSetting, useLocalStorage } from '../hooks/useLocalStorag
 import { resizeImageToBlob } from '../utils/imageProcessor.js'
 import { deleteWallpaper, saveWallpaper } from '../utils/wallpaperDB.js'
 
-const CARD =
-  'rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container-high)_55%,transparent)] shadow-2xl'
-const DIVIDER = 'my-4 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]'
+const DIVIDER = 'border-t border-[color-mix(in_srgb,var(--md-primary)_14%,transparent)]'
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
 
-/** Five curated Material You accents, shown next to the hex picker. */
+/** Six curated Material You accents, shown under the color studio. */
 const ACCENT_SWATCHES = [
+  { name: 'Emerald', value: '#10b981' },
   { name: 'Ocean', value: '#3b82f6' },
-  { name: 'Sage', value: '#10b981' },
-  { name: 'Lavender', value: '#8b5cf6' },
-  { name: 'Terracotta', value: '#f97316' },
+  { name: 'Violet', value: '#8b5cf6' },
+  { name: 'Amber', value: '#f59e0b' },
   { name: 'Rose', value: '#ec4899' },
+  { name: 'Monochrome', value: '#64748b' },
 ]
 
 /** The live shader cards. `solid` is shown as a separate subtle option. */
@@ -75,18 +74,20 @@ function toSafeHex(value) {
 
 function Section({ icon: Icon, title, description, children }) {
   return (
-    <section className="mb-5">
-      <div className="mb-2 flex items-center gap-2">
-        <Icon className="h-4 w-4 text-[var(--md-on-surface-variant)]" strokeWidth={1.5} />
-        <h2 className="text-xs font-medium uppercase tracking-wider text-[var(--md-on-surface-variant)]">
+    <section>
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
+          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </span>
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--md-on-surface-variant)]">
           {title}
         </h2>
       </div>
 
-      <div className={`${CARD} p-6`}>{children}</div>
+      <div className="m3-glass space-y-3 rounded-[24px] p-4">{children}</div>
 
       {description && (
-        <p className="mt-2 px-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
+        <p className="mt-2 px-1 text-[11px] font-normal leading-relaxed text-[var(--md-on-surface-variant)]">
           {description}
         </p>
       )}
@@ -99,8 +100,8 @@ function Section({ icon: Icon, title, description, children }) {
  */
 function ToggleRow({ title, caption, label, checked, onChange }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <div>
+    <div className="flex items-center justify-between gap-4 py-0.5">
+      <div className="min-w-0">
         <p className="text-sm font-normal text-[var(--md-on-surface)]">{title}</p>
         <p className="mt-0.5 text-xs font-normal text-[var(--md-on-surface-variant)]">{caption}</p>
       </div>
@@ -111,15 +112,17 @@ function ToggleRow({ title, caption, label, checked, onChange }) {
         aria-checked={checked}
         aria-label={label}
         onClick={onChange}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
-          checked ? 'bg-[var(--md-primary)]' : 'bg-[var(--md-surface-container-high)]'
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)] ${
+          checked
+            ? 'border-[color-mix(in_srgb,var(--md-primary)_60%,transparent)] bg-[var(--md-primary)]'
+            : 'border-[color-mix(in_srgb,var(--md-on-surface)_16%,transparent)] bg-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]'
         }`}
       >
         <motion.span
           initial={false}
-          animate={{ x: checked ? 26 : 2 }}
+          animate={{ x: checked ? 24 : 4 }}
           transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-          className="block h-4 w-4 rounded-full bg-white shadow-lg"
+          className="block h-5 w-5 rounded-full bg-white shadow-lg"
         />
       </button>
     </div>
@@ -316,6 +319,8 @@ export default function SettingsDrawer({
 
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  // Null means the box shows the live accent prop. Typed text sets a draft.
+  const [hexDraft, setHexDraft] = useState(null)
 
   // Backup and restore.
   const importInputRef = useRef(null)
@@ -494,6 +499,8 @@ export default function SettingsDrawer({
 
   const safeShortcuts = Array.isArray(shortcuts) ? shortcuts : []
   const safeAiTools = Array.isArray(aiTools) ? aiTools : []
+  const hexValue = hexDraft ?? safeAccentColor.toUpperCase()
+  const isHexValid = HEX_PATTERN.test(hexValue)
 
   return (
     <>
@@ -515,26 +522,29 @@ export default function SettingsDrawer({
         transition={{ type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.4 }}
         aria-hidden={!isOpen}
         aria-label="Settings"
-        className="fixed right-0 top-0 z-50 h-full w-80 overflow-y-auto border-l border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_96%,transparent)] p-6 font-light text-[var(--md-on-surface)] backdrop-blur-xl"
+        className="fixed right-0 top-0 z-50 flex h-full w-80 max-w-[92vw] flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--md-primary)_28%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_96%,transparent)] font-light text-[var(--md-on-surface)] backdrop-blur-xl"
       >
-        <button
-          type="button"
-          onClick={() => {
-            onClose?.()
-            onOpenChange?.(false)
-          }}
-          aria-label="Close settings"
-          className="absolute right-4 top-4 rounded-full p-2 text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] hover:text-[var(--md-on-surface)]"
-        >
-          <X className="h-5 w-5" strokeWidth={1.5} />
-        </button>
-
-        <header className="mb-8 pr-12">
-          <h1 className="text-xl font-normal tracking-tight text-[var(--md-on-surface)]">Settings</h1>
-          <p className="mt-1 text-xs font-normal text-[var(--md-on-surface-variant)]">
-            Saved to this browser automatically.
-          </p>
+        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-[color-mix(in_srgb,var(--md-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_82%,transparent)] px-5 py-4 backdrop-blur-xl">
+          <div className="min-w-0">
+            <h1 className="text-lg font-medium tracking-tight text-[var(--md-on-surface)]">Settings</h1>
+            <p className="mt-0.5 text-[11px] font-normal text-[var(--md-on-surface-variant)]">
+              Saved to this browser automatically.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onClose?.()
+              onOpenChange?.(false)
+            }}
+            aria-label="Close settings"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--md-primary)_22%,transparent)] text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </header>
+
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
 
         <Section
           icon={ImageIcon}
@@ -736,34 +746,100 @@ export default function SettingsDrawer({
             <ThemeToggle isLight={isLightTheme} onChange={onThemeModeChange} />
           </div>
 
-          <div className="my-5 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]" />
+          <div className={DIVIDER} />
 
           <div>
-            <p className="text-sm font-normal text-[var(--md-on-surface)]">Accent Color</p>
-            <div className="mt-3 flex items-center gap-3">
-              <input
-                id="hometab-accent-color"
-                type="color"
-                value={safeAccentColor}
-                aria-label="Accent color"
-                onChange={(event) => onAccentColorChange?.(event.target.value)}
-                className="h-10 w-10 shrink-0 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)] [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-0"
-              />
-              <label
-                htmlFor="hometab-accent-color"
-                className="font-mono text-xs uppercase tracking-wider text-[var(--md-on-surface-variant)]"
-              >
-                {safeAccentColor}
-              </label>
+            <div className="mb-3">
+              <p className="text-sm font-normal text-[var(--md-on-surface)]">Accent Color</p>
+              <p className="mt-0.5 text-xs font-normal text-[var(--md-on-surface-variant)]">
+                Clocks, icons, borders, and shaders follow it at once.
+              </p>
             </div>
 
-            <p className="mt-5 text-xs font-normal text-[var(--md-on-surface-variant)]">
+            <div className="flex items-center gap-4">
+              <label
+                title="Pick a custom color"
+                className="relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center rounded-full border-[3px] border-white/25 shadow-lg transition-transform duration-200 hover:scale-105 focus-within:ring-2 focus-within:ring-[var(--md-primary)]"
+                style={{ backgroundColor: safeAccentColor }}
+              >
+                <input
+                  type="color"
+                  value={safeAccentColor}
+                  aria-label="Pick a custom accent color"
+                  onChange={(event) => {
+                    setHexDraft(null)
+                    onAccentColorChange?.(event.target.value)
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer rounded-full opacity-0"
+                />
+                <Palette
+                  className="pointer-events-none h-5 w-5 text-white drop-shadow-md"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </label>
+
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="hometab-accent-hex"
+                  className="text-[11px] font-medium uppercase tracking-wider text-[var(--md-on-surface-variant)]"
+                >
+                  Hex code
+                </label>
+                <div
+                  className={`mt-1.5 flex h-10 items-center gap-2 rounded-full border px-4 transition-colors duration-200 ${
+                    isHexValid
+                      ? 'border-[color-mix(in_srgb,var(--md-primary)_35%,transparent)] bg-[var(--md-surface-container-high)] focus-within:border-[var(--md-primary)]'
+                      : 'border-rose-400/70 bg-rose-500/10'
+                  }`}
+                >
+                  <input
+                    id="hometab-accent-hex"
+                    type="text"
+                    inputMode="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={7}
+                    value={hexValue}
+                    aria-invalid={!isHexValid}
+                    aria-describedby="hometab-accent-hex-hint"
+                    onChange={(event) => {
+                      const next = event.target.value.toUpperCase()
+                      setHexDraft(next)
+                      if (HEX_PATTERN.test(next)) onAccentColorChange?.(next.toLowerCase())
+                    }}
+                    onBlur={() => {
+                      if (!isHexValid) setHexDraft(null)
+                    }}
+                    placeholder="#10B981"
+                    className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase tracking-[0.12em] text-[var(--md-on-surface)] focus:outline-none"
+                  />
+                  {isHexValid && (
+                    <Check
+                      className="h-4 w-4 shrink-0 text-[var(--md-primary)]"
+                      strokeWidth={2.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <p
+                  id="hometab-accent-hex-hint"
+                  className={`mt-1.5 text-[11px] font-normal ${
+                    isHexValid ? 'text-[var(--md-on-surface-variant)]' : 'text-rose-400'
+                  }`}
+                >
+                  {isHexValid ? 'Valid hex color' : 'Use 6 hex digits, like #10B981'}
+                </p>
+              </div>
+            </div>
+
+            <p className="mt-4 text-[11px] font-medium uppercase tracking-wider text-[var(--md-on-surface-variant)]">
               Material You palettes
             </p>
             <div
               role="group"
               aria-label="Material You accent palettes"
-              className="mt-2 flex items-center gap-2"
+              className="mt-2 grid grid-cols-6 gap-1.5"
             >
               {ACCENT_SWATCHES.map((swatch) => {
                 const isActive = safeAccentColor === swatch.value
@@ -772,30 +848,35 @@ export default function SettingsDrawer({
                   <button
                     key={swatch.value}
                     type="button"
-                    onClick={() => onAccentColorChange?.(swatch.value)}
+                    onClick={() => {
+                      setHexDraft(null)
+                      onAccentColorChange?.(swatch.value)
+                    }}
                     aria-label={`${swatch.name} accent`}
                     aria-pressed={isActive}
                     title={swatch.name}
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 transition-transform duration-200 hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)] ${
-                      isActive
-                        ? 'border-[var(--md-on-surface)]'
-                        : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: swatch.value }}
+                    className="group flex flex-col items-center gap-1.5 rounded-2xl py-1.5 outline-none transition-transform duration-200 hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-[var(--md-primary)]"
                   >
-                    {isActive && (
-                      <Check className="h-4 w-4 text-white" strokeWidth={3} aria-hidden="true" />
-                    )}
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 shadow-sm transition-transform duration-200 group-hover:scale-110 ${
+                        isActive ? 'border-[var(--md-on-surface)]' : 'border-transparent'
+                      }`}
+                      style={{ backgroundColor: swatch.value }}
+                    >
+                      {isActive && (
+                        <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="w-full truncate text-center text-[9px] font-medium leading-none text-[var(--md-on-surface-variant)]">
+                      {swatch.name}
+                    </span>
                   </button>
                 )
               })}
             </div>
-            <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">
-              Tap a palette chip, or pick any hex code with the round swatch.
-            </p>
           </div>
 
-          <div className="my-5 border-t border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)]" />
+          <div className={DIVIDER} />
 
           <div>
             <div className="mb-2 flex items-center justify-between">
@@ -934,6 +1015,7 @@ export default function SettingsDrawer({
             Your wallpaper image stays on this device.
           </p>
         </Section>
+        </div>
       </motion.aside>
 
       <LinkModal

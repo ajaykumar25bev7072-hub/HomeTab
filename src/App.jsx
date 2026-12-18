@@ -14,6 +14,7 @@ import QuickAppsMenu from './components/QuickAppsMenu.jsx'
 import FocusToolsPopover from './components/FocusToolsPopover.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
 import { DEFAULT_SHADER } from './constants/background.js'
+import { sanitizeLinkUrl } from './utils/links.js'
 
 const FileViewerModal = React.lazy(() => import('./components/FileViewerModal.jsx'))
 
@@ -37,6 +38,15 @@ function toSafeAccent(value) {
   if (typeof value === 'string' && HEX_PATTERN.test(value)) return value.toLowerCase()
   if (typeof value === 'string' && LEGACY_ACCENTS[value]) return LEGACY_ACCENTS[value]
   return DEFAULT_ACCENT
+}
+
+/** Reads `?previewUrl=` from the page address and returns a safe http(s) URL, or ''. */
+function readInitialPreviewUrl() {
+  const params = new URLSearchParams(window.location.search)
+  const raw = params.get('previewUrl')
+  const safe = sanitizeLinkUrl(raw)
+  if (!safe || !/^https?:\/\//i.test(safe)) return ''
+  return safe
 }
 
 /**
@@ -87,8 +97,11 @@ export function App() {
   const [isBookmarksOpen, setIsBookmarksOpen] = useState(false)
   const [isQuickAppsOpen, setIsQuickAppsOpen] = useState(false)
   const [isFocusToolsOpen, setIsFocusToolsOpen] = useState(false)
-  const [isFileViewerOpen, setIsFileViewerOpen] = useState(false)
+  const [isFileViewerOpen, setIsFileViewerOpen] = useState(
+    () => readInitialPreviewUrl() !== '',
+  )
   const [viewerFile, setViewerFile] = useState(null)
+  const [viewerUrl, setViewerUrl] = useState(readInitialPreviewUrl)
   const [isFileDragging, setIsFileDragging] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
@@ -216,8 +229,9 @@ export function App() {
 
   const closeFileViewer = useCallback(() => {
     setIsFileViewerOpen(false)
-    // The file was handed to the viewer once, so a later open starts empty.
+    // The file or link was handed to the viewer once, so a later open starts empty.
     setViewerFile(null)
+    setViewerUrl('')
   }, [])
 
   // Tells Background to reload the stored wallpaper after an upload or removal.
@@ -481,6 +495,7 @@ export function App() {
           isOpen={isFileViewerOpen}
           onClose={closeFileViewer}
           initialFile={viewerFile}
+          initialUrl={viewerUrl}
         />
       </Suspense>
     </div>

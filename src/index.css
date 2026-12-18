@@ -148,35 +148,36 @@ a:active {
 }
 
 /*
- * 6. Theme-aware frosted glass surface.
+ * 6. Theme-aware obsidian glass surface.
  *
  * The transparency slider (--glass-opacity) is a fraction from 0 to 1.
  * A readability floor keeps text crisp over bright live shaders:
- * 0.42 in dark mode and 0.72 in light mode. The slider moves the surface
+ * 0.45 in dark mode and 0.72 in light mode. The slider moves the surface
  * from that floor up to 0.96.
  *
- * The 2px border uses the accent color mixed with the on-surface tone.
- * A specular top edge and a deep drop shadow make the card look like
- * thick, cut glass. Both rules live outside @layer, so no utility class
- * can override them.
+ * Dark mode uses a deep obsidian base (#090d16). The border is a crisp 1.5px
+ * accent-tinted rim, and a top-edge inner sheen plus a deep drop shadow make
+ * the card look like thick, cut glass. Both rules live outside @layer, so no
+ * utility class can override them.
  */
 .m3-glass {
   background-color: color-mix(
     in srgb,
-    var(--md-surface-container) calc(clamp(0.42, var(--glass-opacity), 0.96) * 100%),
+    #090d16 calc(clamp(0.45, var(--glass-opacity), 0.96) * 100%),
     transparent
   );
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 2px solid color-mix(
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1.5px solid color-mix(
     in srgb,
-    var(--md-primary) 30%,
-    color-mix(in srgb, var(--md-on-surface) 20%, transparent)
+    var(--md-primary) 38%,
+    rgba(255, 255, 255, 0.16)
   );
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
-    0 16px 36px -6px rgba(0, 0, 0, 0.36);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 18px 28px -20px rgba(255, 255, 255, 0.12),
+    0 18px 40px -8px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
 }
 
 [data-theme="light"] .m3-glass {
@@ -184,6 +185,11 @@ a:active {
     in srgb,
     var(--md-surface-container) calc(clamp(0.72, var(--glass-opacity), 0.96) * 100%),
     transparent
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--md-primary) 38%,
+    rgba(255, 255, 255, 0.55)
   );
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.55),

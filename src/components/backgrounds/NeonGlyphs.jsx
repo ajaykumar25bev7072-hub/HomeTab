@@ -1,11 +1,14 @@
 import { useMemo } from 'react'
 import { hexToRgb, useShaderCanvas } from '../../utils/useShaderCanvas.js'
+import './NeonGlyphs.css'
 
 /**
  * Neon Glyphs — live shader background.
  *
- * A drifting field of glowing glyph-like shapes. The `color` prop is the
- * user's accent hex, so the glyph glow follows the chosen color.
+ * A quiet field of small, thin glyphs over deep `#050508` sky. The grid has
+ * wide spacing and low base opacity (0.22 to 0.35). A soft radial vignette
+ * keeps the center dark behind the Clock and Search bar. A diagonal light
+ * sweep in the user's accent hex (`color` prop) passes slowly across the page.
  */
 
 const FRAGMENT_SHADER = `
@@ -18,53 +21,91 @@ uniform vec2 uRes;
 uniform vec3 uColor;
 
 float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453123);
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
 }
 
-// One glyph cell: a frame, a cross, or a bracket, picked by a hash.
-float glyph(vec2 cell, float kind) {
-  vec2 p = cell - 0.5;
-  float box = max(abs(p.x), abs(p.y));
-  float frame = step(0.3, box) * step(box, 0.43);
-  float stem = step(abs(p.x), 0.065) * step(abs(p.y), 0.4);
-  float bar = step(abs(p.y), 0.065) * step(abs(p.x), 0.35);
-  float cross = max(stem, bar);
+// Thin glyph shapes inside a cell. p is in [-0.5, 0.5].
+float glyph(vec2 p, float kind) {
+  vec2 a = abs(p);
+  float aa = 0.022;
 
-  if (kind < 0.34) return frame;
-  if (kind < 0.67) return cross;
-  return max(stem, step(0.12, p.x) * step(p.x, 0.24) * step(abs(p.y - 0.14), 0.3));
+  if (kind < 0.25) {
+    // Small square frame.
+    float box = max(a.x, a.y);
+    return (1.0 - smoothstep(0.24 - aa, 0.24, box)) * smoothstep(0.17, 0.17 + aa, box);
+  }
+
+  if (kind < 0.5) {
+    // Plus.
+    float v = (1.0 - smoothstep(0.04 - aa, 0.04, a.x)) * (1.0 - smoothstep(0.24 - aa, 0.24, a.y));
+    float h = (1.0 - smoothstep(0.04 - aa, 0.04, a.y)) * (1.0 - smoothstep(0.24 - aa, 0.24, a.x));
+    return max(v, h);
+  }
+
+  if (kind < 0.75) {
+    // Diamond ring.
+    float d = a.x + a.y;
+    return (1.0 - smoothstep(0.34 - aa, 0.34, d)) * smoothstep(0.22, 0.22 + aa, d);
+  }
+
+  // X cross.
+  float d1 = abs(p.x - p.y) * 0.7071;
+  float d2 = abs(p.x + p.y) * 0.7071;
+  float x = max(
+    1.0 - smoothstep(0.04 - aa, 0.04, d1),
+    1.0 - smoothstep(0.04 - aa, 0.04, d2)
+  );
+  return x * (1.0 - smoothstep(0.25 - aa, 0.25, max(a.x, a.y)));
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 pixel = gl_FragCoord.xy / min(uRes.x, uRes.y);
-  float scale = 14.0;
+  vec2 px = gl_FragCoord.xy;
+  float t = uTime;
+  float minRes = min(uRes.x, uRes.y);
 
-  // Slowly drift the glyph columns downward.
-  vec2 gridUv = pixel * scale;
-  gridUv.y -= uTime * 1.6;
-  gridUv.x += sin(uTime * 0.4 + floor(gridUv.y) * 0.35) * 0.15;
+  // Wide grid: 56px cells, slow upward drift with a faint sway.
+  float cell = 56.0;
+  vec2 grid = px / cell;
+  grid.y += t * 0.28;
+  grid.x += sin(t * 0.22 + floor(grid.y) * 0.45) * 0.1;
 
-  vec2 cellIndex = floor(gridUv);
-  vec2 cell = fract(gridUv);
+  vec2 id = floor(grid);
+  vec2 f = fract(grid) - 0.5;
 
-  float kind = hash(cellIndex + 7.0);
-  float shape = glyph(cell, kind);
+  float kind = hash(id);
+  float shape = glyph(f, kind);
 
-  // Fade cells in and out so the field breathes.
-  float pulse = 0.55 + 0.45 * sin(uTime * 1.4 + hash(cellIndex) * 6.2831 + cellIndex.x * 0.6);
-  float glow = 0.35 + 0.65 * pulse;
+  // Base opacity stays between 0.22 and 0.35, with a slow, quiet breath.
+  float base = mix(0.22, 0.35, hash(id + 4.2));
+  float breath = 0.82 + 0.18 * sin(t * 0.55 + hash(id + 8.6) * 6.2831);
+  float alpha = base * breath;
 
-  vec3 col = vec3(0.015, 0.018, 0.045);
-  col += uColor * shape * glow;
-  col += mix(uColor, vec3(1.0), 0.35) * shape * glow * 0.35;
+  // Diagonal light sweep in the accent color.
+  float along = (px.x + px.y) / max(uRes.x + uRes.y, 1.0);
+  float wavePos = fract(along * 1.15 - t * 0.055);
+  float wave = exp(-pow((wavePos - 0.5) * 5.5, 2.0));
 
-  // Soft accent haze behind the glyphs.
-  float haze = smoothstep(1.1, 0.1, length(uv - 0.5) * 1.3);
-  col += uColor * haze * 0.12;
+  // Deep #050508 sky.
+  vec3 col = vec3(0.0196, 0.0196, 0.0314);
 
-  float vignette = 0.75 + 0.25 * smoothstep(1.2, 0.2, length(uv - 0.5) * 1.5);
-  gl_FragColor = vec4(col * vignette, 1.0);
+  // Glyph body: accent tint, lifted inside the sweep.
+  vec3 glyphColor = mix(uColor, vec3(1.0), 0.28 + 0.22 * wave);
+  col += glyphColor * shape * (alpha + wave * 0.42);
+  col += uColor * shape * wave * 0.1;
+
+  // Soft accent light from the sweep, very low.
+  col += uColor * wave * 0.022;
+
+  // Soft radial vignette: the center stays dark and readable.
+  float dist = length((px - 0.5 * uRes) / minRes);
+  float outer = 0.82 + 0.18 * (1.0 - smoothstep(0.3, 1.2, dist * 1.25));
+  float centerMask = smoothstep(0.12, 0.64, dist);
+  vec3 result = col * outer;
+  // Fade the glyphs near the center (dark sky base from the start).
+  vec3 sky = vec3(0.0196, 0.0196, 0.0314);
+  result = mix(sky, result, 0.22 + 0.78 * centerMask);
+
+  gl_FragColor = vec4(result, 1.0);
 }
 `
 
@@ -76,7 +117,7 @@ export default function NeonGlyphs({ color = '#3b82f6' }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="absolute inset-0 h-full w-full"
+      className="neon-glyphs-canvas fixed inset-0 h-full w-full pointer-events-none"
     />
   )
 }

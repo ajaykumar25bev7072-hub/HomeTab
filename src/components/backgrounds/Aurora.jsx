@@ -1,84 +1,265 @@
-import { useMemo } from 'react'
-import { hexToRgb, useShaderCanvas } from '../../utils/useShaderCanvas.js'
+import { useEffect, useRef } from 'react'
+import { Color, Mesh, Program, Renderer, Triangle } from 'ogl'
 
 /**
- * Aurora — live shader background.
+ * Aurora — official React Bits `ogl` curtain shader.
  *
- * Slow glowing bands that follow the user's accent color. The color prop
- * `colorStops` is an array of three hex colors: the first and third are the
- * accent, and the middle one adds a cool sky tone.
+ * A 2D Simplex Noise (`snoise`) curtain that flows across the top of the page
+ * and blends three color stops with `COLOR_RAMP`. The canvas is transparent,
+ * so the deep `#05070d` sky behind it stays visible.
+ *
+ * - Pauses while the tab is hidden (`visibilitychange`).
+ * - Caps the device pixel ratio at 1.5 to protect the GPU and battery.
+ * - `colorStops` is an array of three hex colors: outer, center, outer.
  */
 
-const FRAGMENT_SHADER = `
-precision highp float;
-
-varying vec2 vUv;
-
-uniform float uTime;
-uniform vec2 uRes;
-uniform vec3 uColorA;
-uniform vec3 uColorB;
-uniform vec3 uColorC;
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-
-  float a = hash(i);
-  float b = hash(i + vec2(1.0, 0.0));
-  float c = hash(i + vec2(0.0, 1.0));
-  float d = hash(i + vec2(1.0, 1.0));
-
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
+const VERT = `#version 300 es
+in vec2 position;
 void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 p = vec2(uv.x * (uRes.x / uRes.y), uv.y) * 3.0;
-  float t = uTime * 0.12;
-
-  float flow = noise(vec2(p.x * 0.8 + t * 0.6, p.y * 1.4 + t * 0.4));
-  float waveA = sin(p.x * 1.4 + t * 1.8 + flow * 2.4) * 0.5 + 0.5;
-  float waveB = sin(p.x * 0.9 - t * 1.3 + flow * 1.6) * 0.5 + 0.5;
-
-  float curtain = smoothstep(0.12, 0.88, waveA * 0.65 + flow * 0.35);
-  vec3 col = mix(uColorA, uColorB, curtain);
-  col = mix(col, uColorC, smoothstep(0.25, 0.9, waveB) * 0.55);
-
-  float ribbon = exp(-pow((uv.y - (0.32 + waveA * 0.42)) * 2.4, 2.0));
-  vec3 base = vec3(0.015, 0.025, 0.07);
-  vec3 tone = base + col * (0.2 + ribbon * 1.15);
-
-  float vignette = 0.72 + 0.28 * smoothstep(1.25, 0.25, length(uv - 0.5) * 1.5);
-  gl_FragColor = vec4(tone * vignette, 1.0);
+  gl_Position = vec4(position, 0.0, 1.0);
 }
 `
 
-const FALLBACK_STOPS = ['#3b82f6', '#38bdf8', '#3b82f6']
+const FRAG = `#version 300 es
+precision highp float;
 
-export default function Aurora({ colorStops = FALLBACK_STOPS }) {
-  const uniforms = useMemo(() => {
-    const stops = Array.isArray(colorStops) && colorStops.length >= 3 ? colorStops : FALLBACK_STOPS
+uniform float uTime;
+uniform float uAmplitude;
+uniform vec3 uColorStops[3];
+uniform vec2 uResolution;
+uniform float uBlend;
 
-    return {
-      uColorA: hexToRgb(stops[0]),
-      uColorB: hexToRgb(stops[1]),
-      uColorC: hexToRgb(stops[2]),
+out vec4 fragColor;
+
+vec3 permute(vec3 x) {
+  return mod(((x * 34.0) + 1.0) * x, 289.0);
+}
+
+float snoise(vec2 v) {
+  const vec4 C = vec4(
+    0.211324865405187, 0.366025403784439,
+    -0.577350269189626, 0.024390243902439
+  );
+  vec2 i = floor(v + dot(v, C.yy));
+  vec2 x0 = v - i + dot(i, C.xx);
+  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  vec4 x12 = x0.xyxy + C.xxzz;
+  x12.xy -= i1;
+  i = mod(i, 289.0);
+
+  vec3 p = permute(
+    permute(i.y + vec3(0.0, i1.y, 1.0))
+    + i.x + vec3(0.0, i1.x, 1.0)
+  );
+
+  vec3 m = max(
+    0.5 - vec3(
+      dot(x0, x0),
+      dot(x12.xy, x12.xy),
+      dot(x12.zw, x12.zw)
+    ),
+    0.0
+  );
+  m = m * m;
+  m = m * m;
+
+  vec3 x = 2.0 * fract(p * C.www) - 1.0;
+  vec3 h = abs(x) - 0.5;
+  vec3 ox = floor(x + 0.5);
+  vec3 a0 = x - ox;
+  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
+
+  vec3 g;
+  g.x = a0.x * x0.x + h.x * x0.y;
+  g.yz = a0.yz * x12.xz + h.yz * x12.yw;
+  return 130.0 * dot(m, g);
+}
+
+struct ColorStop {
+  vec3 color;
+  float position;
+};
+
+#define COLOR_RAMP(colors, factor, finalColor) { \\
+  int index = 0; \\
+  for (int i = 0; i < 2; i++) { \\
+    ColorStop currentColor = colors[i]; \\
+    bool isInBetween = currentColor.position <= factor; \\
+    index = int(mix(float(index), float(i), float(isInBetween))); \\
+  } \\
+  ColorStop currentColor = colors[index]; \\
+  ColorStop nextColor = colors[index + 1]; \\
+  float range = nextColor.position - currentColor.position; \\
+  float lerpFactor = (factor - currentColor.position) / range; \\
+  finalColor = mix(currentColor.color, nextColor.color, lerpFactor); \\
+}
+
+void main() {
+  vec2 uv = gl_FragCoord.xy / uResolution;
+
+  ColorStop colors[3];
+  colors[0] = ColorStop(uColorStops[0], 0.0);
+  colors[1] = ColorStop(uColorStops[1], 0.5);
+  colors[2] = ColorStop(uColorStops[2], 1.0);
+
+  vec3 rampColor;
+  COLOR_RAMP(colors, uv.x, rampColor);
+
+  float height = snoise(vec2(uv.x * 2.0 + uTime * 0.1, uTime * 0.25)) * 0.5 * uAmplitude;
+  height = exp(height);
+  height = (uv.y * 2.0 - height + 0.2);
+  float intensity = 0.6 * height;
+
+  float midPoint = 0.20;
+  float auroraAlpha = smoothstep(midPoint - uBlend * 0.5, midPoint + uBlend * 0.5, intensity);
+
+  vec3 auroraColor = intensity * rampColor;
+
+  fragColor = vec4(auroraColor * auroraAlpha, auroraAlpha);
+}
+`
+
+const DEFAULT_STOPS = ['#5227FF', '#7cff67', '#5227FF']
+
+function toColorStops(stops) {
+  const safe = Array.isArray(stops) && stops.length >= 3 ? stops : DEFAULT_STOPS
+
+  return safe.slice(0, 3).map((hex) => {
+    const color = new Color(hex)
+    return [color.r, color.g, color.b]
+  })
+}
+
+export default function Aurora({
+  colorStops = DEFAULT_STOPS,
+  amplitude = 1,
+  blend = 0.5,
+  speed = 1,
+}) {
+  const containerRef = useRef(null)
+  const propsRef = useRef({ colorStops, amplitude, blend, speed })
+
+  useEffect(() => {
+    propsRef.current = { colorStops, amplitude, blend, speed }
+  }, [colorStops, amplitude, blend, speed])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return undefined
+
+    const renderer = new Renderer({
+      alpha: true,
+      premultipliedAlpha: true,
+      antialias: true,
+      dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+    })
+    const gl = renderer.gl
+    gl.clearColor(0, 0, 0, 0)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    Object.assign(gl.canvas.style, {
+      position: 'absolute',
+      inset: '0',
+      width: '100%',
+      height: '100%',
+      display: 'block',
+      pointerEvents: 'none',
+    })
+
+    const geometry = new Triangle(gl)
+    if (geometry.attributes.uv) {
+      delete geometry.attributes.uv
     }
-  }, [colorStops])
 
-  const canvasRef = useShaderCanvas(FRAGMENT_SHADER, uniforms)
+    const initial = propsRef.current
+    const program = new Program(gl, {
+      vertex: VERT,
+      fragment: FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uAmplitude: { value: initial.amplitude },
+        uColorStops: { value: toColorStops(initial.colorStops) },
+        uResolution: { value: [1, 1] },
+        uBlend: { value: initial.blend },
+      },
+    })
+
+    const mesh = new Mesh(gl, { geometry, program })
+    container.appendChild(gl.canvas)
+
+    const resize = () => {
+      const width = Math.max(1, container.offsetWidth)
+      const height = Math.max(1, container.offsetHeight)
+      renderer.dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      renderer.setSize(width, height)
+      program.uniforms.uResolution.value = [width, height]
+    }
+
+    const draw = (elapsed) => {
+      const current = propsRef.current
+      program.uniforms.uTime.value = elapsed * 0.01 * current.speed * 0.1
+      program.uniforms.uAmplitude.value = current.amplitude
+      program.uniforms.uBlend.value = current.blend
+      program.uniforms.uColorStops.value = toColorStops(current.colorStops)
+      renderer.render({ scene: mesh })
+    }
+
+    let frameId = 0
+    let elapsed = 0
+    let previous = 0
+
+    const tick = (now) => {
+      elapsed += previous ? (now - previous) / 1000 : 0
+      previous = now
+      draw(elapsed)
+      frameId = requestAnimationFrame(tick)
+    }
+
+    const start = () => {
+      if (frameId || document.hidden) return
+      previous = 0
+      frameId = requestAnimationFrame(tick)
+    }
+
+    const stop = () => {
+      if (frameId) cancelAnimationFrame(frameId)
+      frameId = 0
+      previous = 0
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stop()
+      else start()
+    }
+
+    const onResize = () => {
+      resize()
+      if (document.hidden) draw(elapsed)
+    }
+
+    resize()
+    draw(0)
+    start()
+
+    window.addEventListener('resize', onResize)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    return () => {
+      stop()
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      if (gl.canvas.parentNode === container) {
+        container.removeChild(gl.canvas)
+      }
+      gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
+  }, [])
 
   return (
-    <canvas
-      ref={canvasRef}
+    <div
+      ref={containerRef}
       aria-hidden="true"
-      className="absolute inset-0 h-full w-full"
+      className="absolute inset-0 overflow-hidden bg-[#05070d]"
     />
   )
 }
