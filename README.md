@@ -1,5 +1,23 @@
 ﻿# HomeTab
 
+
+## ✨ HomeTab v1.0.0 — Material You New Tab & Offline Universal File Viewer
+
+**HomeTab** is a lightweight, 100% privacy-first Chrome & Edge New Tab extension built with **Material You (M3)** dynamic theming, interactive WebGL shaders, and a built-in offline document quick-viewer.
+
+### 🚀 Highlights
+- **Dynamic Material You (M3) Theme:** Real-time Hex color studio with curated tonal swatches, Light/Dark mode, and theme-aware `.m3-glass` obsidian frosted surfaces.
+- **Interactive Live Shaders:** Choose from **Aurora** (2D Simplex Noise curtains), **Galaxy** (4-layer parallax starfield with mouse repulsion), **Neon Glyphs** (cascading matrix characters), or upload custom wallpapers stored locally in IndexedDB.
+- **100% Offline Universal File Viewer:** Drag and drop any file anywhere onto your New Tab page—or click the **Preview** pill injected next to document links on any webpage—to preview **PDF, Word (`.docx`), PowerPoint (`.pptx`), Excel/CSV (`.xlsx`, `.csv`), Images, Audio/Video, and Code** locally in your browser.
+- **Built-In Productivity:** Live **Chrome Bookmarks & Recently Closed Tabs** recovery, **Quick Apps 3×3** launcher, **AI Tools** speed dial, **Pomodoro Focus Timer** (with live tab title countdown), **Auto-Saving Scratchpad**, **To-Do Tasks**, **Local Weather Pill**, **Zen Mode**, and **JSON Backup/Restore**.
+- **Zero-Bloat & Private:** Minimal 2-permission Manifest V3 (`bookmarks`, `sessions`), zero analytics, and zero external data collection.
+
+### 📦 Quick Installation (Chrome / Brave / Edge / Arc)
+1. Download **`HomeTab-v1.0.0.zip`** below and extract it to a folder on your PC.
+2. Open `chrome://extensions` (or `edge://extensions`) and enable **Developer mode** in the top-right corner.
+3. Click **Load unpacked** and select the extracted folder.
+
+
 **A Material You new-tab page for Chrome, with a local file viewer.**
 
 HomeTab replaces your new tab with one calm page: a clock, a search pill, your shortcuts, your tasks, your bookmarks and the weather. A file button opens a local document preview. You pick one accent color, and every surface follows it.
@@ -253,6 +271,18 @@ hometab/
 | A PDF or image link you preview | Not stored | The browser loads it from the site you typed |
 
 ---
+
+
+## HomeTab - Preview:
+<img width="1914" height="963" alt="Screenshot 2026-12-14 220845" src="https://github.com/user-attachments/assets/a4f33e30-05df-45ec-b097-4741c8da6196" />
+<img width="1919" height="957" alt="Screenshot 2026-12-12 212158" src="https://github.com/user-attachments/assets/db8ef29f-952c-474d-9950-48527d027740" />
+<img width="1919" height="967" alt="Screenshot 2026-12-12 220624" src="https://github.com/user-attachments/assets/70877389-f5f8-42a0-adeb-e28b0438245a" />
+<img width="1919" height="966" alt="Screenshot 2026-12-19 001054" src="https://github.com/user-attachments/assets/cb376ab9-b940-47dc-9a9a-8ba4b84ccb6b" />
+<img width="1919" height="963" alt="Screenshot 2026-12-19 001127" src="https://github.com/user-attachments/assets/e0ad2203-f371-47c9-a4c1-85a75d32a6d2" />
+<img width="1919" height="972" alt="Screenshot 2026-12-19 001104" src="https://github.com/user-attachments/assets/29d0ab3b-1c50-4f50-801d-1553790ba55d" />
+
+
+
 
 ## Contributing
 
