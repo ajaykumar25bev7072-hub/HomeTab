@@ -101,7 +101,7 @@ function SearchBar({ inputRef }) {
   }, [isAiOpen])
 
   return (
-    <div className="relative mx-auto mt-6 w-full max-w-2xl">
+    <div className="relative mx-auto mt-0 w-full max-w-2xl">
       {/* Invisible click-away catcher for the AI dropdown. */}
       <AnimatePresence>
         {isAiOpen && (

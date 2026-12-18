@@ -22,6 +22,7 @@ const SETTING_KEYS = [
   'searchEngine',
   'backgroundGradient',
   'backgroundImage',
+  'animatedBg',
   'scratchpad',
 ]
 

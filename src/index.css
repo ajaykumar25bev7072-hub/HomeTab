@@ -148,32 +148,46 @@ a:active {
 }
 
 /*
- * 6. Theme-aware glass surface.
+ * 6. Theme-aware frosted glass surface.
  *
  * The transparency slider (--glass-opacity) is a fraction from 0 to 1.
- * The full 0.05 to 0.96 range is used in both themes, so the slider moves the
- * surface smoothly from almost clear to almost solid.
- * Text keeps a soft shadow in dark mode, so it stays readable on a clear card.
- * Both rules live outside @layer, so no utility class can override them.
+ * A readability floor keeps text crisp over bright live shaders:
+ * 0.42 in dark mode and 0.72 in light mode. The slider moves the surface
+ * from that floor up to 0.96.
+ *
+ * The 2px border uses the accent color mixed with the on-surface tone.
+ * A specular top edge and a deep drop shadow make the card look like
+ * thick, cut glass. Both rules live outside @layer, so no utility class
+ * can override them.
  */
 .m3-glass {
   background-color: color-mix(
     in srgb,
-    var(--md-surface-container) calc(clamp(0.05, var(--glass-opacity), 0.96) * 100%),
+    var(--md-surface-container) calc(clamp(0.42, var(--glass-opacity), 0.96) * 100%),
     transparent
   );
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid color-mix(in srgb, var(--md-on-surface) 14%, transparent);
+  border: 2px solid color-mix(
+    in srgb,
+    var(--md-primary) 30%,
+    color-mix(in srgb, var(--md-on-surface) 20%, transparent)
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    0 16px 36px -6px rgba(0, 0, 0, 0.36);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="light"] .m3-glass {
   background-color: color-mix(
     in srgb,
-    var(--md-surface-container) calc(clamp(0.05, var(--glass-opacity), 0.96) * 100%),
+    var(--md-surface-container) calc(clamp(0.72, var(--glass-opacity), 0.96) * 100%),
     transparent
   );
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.55),
+    0 16px 36px -6px rgba(0, 0, 0, 0.24);
   /* Dark text on a light card needs no shadow. */
   text-shadow: none;
 }

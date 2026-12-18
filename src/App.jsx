@@ -13,7 +13,7 @@ import BookmarksWidget from './components/BookmarksWidget.jsx'
 import QuickAppsMenu from './components/QuickAppsMenu.jsx'
 import FocusToolsPopover from './components/FocusToolsPopover.jsx'
 import { useLocalStorage } from './hooks/useLocalStorage.js'
-import { DEFAULT_GRADIENT } from './constants/background.js'
+import { DEFAULT_SHADER } from './constants/background.js'
 
 const FileViewerModal = React.lazy(() => import('./components/FileViewerModal.jsx'))
 
@@ -92,10 +92,7 @@ export function App() {
   const [isFileDragging, setIsFileDragging] = useState(false)
   const [backgroundImage, setBackgroundImage] = useLocalStorage('backgroundImage', '')
   const [backgroundImageError, setBackgroundImageError] = useState(false)
-  const [backgroundGradient, setBackgroundGradient] = useLocalStorage(
-    'backgroundGradient',
-    DEFAULT_GRADIENT,
-  )
+  const [animatedBg, setAnimatedBg] = useLocalStorage('animatedBg', DEFAULT_SHADER)
   const [clockFormat, setClockFormat] = useLocalStorage('clockFormat', '24h')
   const [clockStyle, setClockStyle] = useLocalStorage('clockStyle', 'digital')
   const [showSeconds, setShowSeconds] = useLocalStorage('showSeconds', false)
@@ -118,10 +115,13 @@ export function App() {
   // Anything but a stored `false` counts as visible, so a bad value cannot hide the widget.
   const showTodoWidget = showTodos !== false && !zenMode
 
-  // The theme attribute on <html> drives every token in index.css.
+  // The theme and accent live on <html>, so every token in index.css (including
+  // the derived --md-primary-container) updates at once when the hex changes.
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', safeThemeMode)
-  }, [safeThemeMode])
+    const root = document.documentElement
+    root.setAttribute('data-theme', safeThemeMode)
+    root.style.setProperty('--accent-primary', safeAccentColor)
+  }, [safeThemeMode, safeAccentColor])
 
   // Global keys: "/" or Ctrl/Cmd+K focuses search, Escape closes open panels.
   // The listener only; it sets no state while it is added.
@@ -241,7 +241,8 @@ export function App() {
     >
       <Background
         image={backgroundImage}
-        gradient={backgroundGradient}
+        animatedBg={animatedBg}
+        accentColor={safeAccentColor}
         onImageLoad={() => setBackgroundImageError(false)}
         onImageError={() => setBackgroundImageError(true)}
         revision={wallpaperRevision}
@@ -317,7 +318,7 @@ export function App() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-          className="mx-auto flex w-full max-w-2xl flex-col items-center"
+          className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6"
         >
           <Clock format={clockFormat} style={clockStyle} showSeconds={showSeconds} />
 
@@ -451,8 +452,8 @@ export function App() {
         onBackgroundImageChange={setBackgroundImage}
         backgroundImageError={backgroundImageError}
         onBackgroundImageErrorDismiss={() => setBackgroundImageError(false)}
-        backgroundGradient={backgroundGradient}
-        onBackgroundGradientChange={setBackgroundGradient}
+        animatedBg={animatedBg}
+        onAnimatedBgChange={setAnimatedBg}
         format={clockFormat}
         onFormatChange={setClockFormat}
         clockStyle={clockStyle}

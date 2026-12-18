@@ -20,7 +20,7 @@ export default function ShortcutsGrid() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: 'easeOut' }}
-      className="mx-auto mt-6 flex w-full max-w-2xl flex-wrap items-start justify-center gap-x-4 gap-y-5 sm:gap-x-6"
+      className="mx-auto mt-0 flex w-full max-w-2xl flex-wrap items-start justify-center gap-x-4 gap-y-5 sm:gap-x-6"
     >
       {shortcuts.map((shortcut, index) => {
         // Parent-side sanitizing: rejected links are skipped, not rendered.

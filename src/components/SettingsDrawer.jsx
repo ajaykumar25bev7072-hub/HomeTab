@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import LinkModal from './LinkModal.jsx'
-import { BACKGROUND_PRESETS } from '../constants/background.js'
+import { DEFAULT_SHADER, SHADER_IDS, SHADER_OPTIONS } from '../constants/background.js'
 import { DEFAULT_AI_TOOLS, DEFAULT_SHORTCUTS } from '../constants/links.js'
 import { getSetting, setSetting, useLocalStorage } from '../hooks/useLocalStorage.js'
 import { resizeImageToBlob } from '../utils/imageProcessor.js'
@@ -38,6 +38,9 @@ const ACCENT_SWATCHES = [
   { name: 'Terracotta', value: '#f97316' },
   { name: 'Rose', value: '#ec4899' },
 ]
+
+/** The live shader cards. `solid` is shown as a separate subtle option. */
+const LIVE_SHADERS = SHADER_OPTIONS.filter((option) => option.id !== 'solid')
 
 /** Every stored setting that a backup carries. */
 const BACKUP_KEYS = [
@@ -60,6 +63,7 @@ const BACKUP_KEYS = [
   'searchEngine',
   'backgroundGradient',
   'backgroundImage',
+  'animatedBg',
 ]
 
 const BACKUP_FILE_NAME = 'hometab-backup.json'
@@ -242,8 +246,8 @@ function LinkList({ items, emptyText, addLabel, onAdd, onEdit, onRemove }) {
  * @param {() => void} [props.onWallpaperChange] - called after upload or removal
  * @param {string} props.backgroundImage
  * @param {(value: string) => void} props.onBackgroundImageChange
- * @param {string} props.backgroundGradient
- * @param {(value: string) => void} props.onBackgroundGradientChange
+ * @param {'aurora' | 'galaxy' | 'neon' | 'solid'} props.animatedBg
+ * @param {(value: string) => void} props.onAnimatedBgChange
  * @param {'12h' | '24h'} props.format
  * @param {(value: '12h' | '24h') => void} props.onFormatChange
  * @param {'digital' | 'analog'} props.clockStyle
@@ -275,8 +279,8 @@ export default function SettingsDrawer({
   onBackgroundImageChange,
   backgroundImageError,
   onBackgroundImageErrorDismiss,
-  backgroundGradient,
-  onBackgroundGradientChange,
+  animatedBg = DEFAULT_SHADER,
+  onAnimatedBgChange,
   format = '24h',
   onFormatChange,
   clockStyle = 'digital',
@@ -303,6 +307,7 @@ export default function SettingsDrawer({
   const isLightTheme = themeMode === 'light'
   const hasImage = typeof backgroundImage === 'string' && backgroundImage.trim().length > 0
   const safeAccentColor = toSafeHex(accentColor)
+  const safeShader = SHADER_IDS.includes(animatedBg) ? animatedBg : DEFAULT_SHADER
   const safeGlassPercent = Math.round(Math.min(100, Math.max(0, Number(glassOpacity) || 0)))
 
   // Same keys as the grid and the dock, so edits show up on the page at once.
@@ -534,7 +539,7 @@ export default function SettingsDrawer({
         <Section
           icon={ImageIcon}
           title="Background"
-          description="Upload an image, paste a direct URL, or use a preset color."
+          description="Upload an image, paste a direct URL, or pick a live shader."
         >
           <div
             {...getRootProps()}
@@ -618,39 +623,67 @@ export default function SettingsDrawer({
             </button>
           )}
 
-          <p className="mt-5 text-xs font-normal text-[var(--md-on-surface-variant)]">Preset colors</p>
+          <p className="mt-5 text-xs font-normal text-[var(--md-on-surface-variant)]">
+            Live backgrounds
+          </p>
           <div className="mt-2 grid grid-cols-3 gap-2">
-            {BACKGROUND_PRESETS.map((preset) => {
-              const isActive = !hasImage && backgroundGradient === preset.gradient
+            {LIVE_SHADERS.map((option) => {
+              const isActive = !hasImage && safeShader === option.id
 
               return (
                 <button
-                  key={preset.label}
+                  key={option.id}
                   type="button"
-                  title={preset.label}
+                  title={option.label}
                   aria-pressed={isActive}
                   onClick={() => {
                     onBackgroundImageErrorDismiss?.()
-                    onBackgroundGradientChange?.(preset.gradient)
+                    onAnimatedBgChange?.(option.id)
                     onBackgroundImageChange?.('')
                   }}
-                  className={`group flex flex-col items-center gap-2 rounded-[20px] border p-2 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] ${
+                  className={`group flex flex-col items-center gap-2 rounded-[20px] border-2 p-2 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] ${
                     isActive
                       ? 'border-[var(--md-primary)]'
                       : 'border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]'
                   }`}
                 >
                   <span
-                    className="h-8 w-full rounded-lg border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
-                    style={{ backgroundColor: preset.color }}
+                    className="h-12 w-full rounded-lg border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
+                    style={{ backgroundImage: option.preview }}
                   />
                   <span className="text-[10px] font-normal text-[var(--md-on-surface-variant)]">
-                    {preset.label}
+                    {option.label}
                   </span>
                 </button>
               )
             })}
           </div>
+
+          <button
+            type="button"
+            aria-pressed={!hasImage && safeShader === 'solid'}
+            onClick={() => {
+              onBackgroundImageErrorDismiss?.()
+              onAnimatedBgChange?.('solid')
+              onBackgroundImageChange?.('')
+            }}
+            className={`mt-2 flex w-full items-center justify-between gap-2 rounded-full border px-4 py-2 text-xs font-normal transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] ${
+              !hasImage && safeShader === 'solid'
+                ? 'border-[var(--md-primary)] text-[var(--md-primary)]'
+                : 'border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] text-[var(--md-on-surface-variant)]'
+            }`}
+          >
+            <span>Solid / None</span>
+            <span
+              aria-hidden="true"
+              className="h-4 w-10 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
+              style={{ backgroundImage: SHADER_OPTIONS[3]?.preview }}
+            />
+          </button>
+
+          <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">
+            Live shaders follow your accent color and pause when the tab is hidden.
+          </p>
         </Section>
 
         <Section
@@ -690,7 +723,7 @@ export default function SettingsDrawer({
         <Section
           icon={Palette}
           title="Appearance"
-          description="Pick any accent color. Glass surfaces follow your transparency setting."
+          description="Pick any accent color. Clocks, icons, borders, and shaders follow it at once."
         >
           <div className="flex items-center justify-between gap-4 py-3">
             <div>
@@ -767,7 +800,7 @@ export default function SettingsDrawer({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <label htmlFor="glass-opacity" className="text-sm font-normal text-[var(--md-on-surface)]">
-                Transparency
+                Glass opacity
               </label>
               <span className="text-xs font-normal text-[var(--md-on-surface-variant)]">
                 {safeGlassPercent}%
@@ -784,7 +817,7 @@ export default function SettingsDrawer({
               className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[var(--md-surface-container-high)] accent-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
             />
             <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">
-              0% is fully clear, 100% is solid white.
+              A readability floor keeps text sharp over bright shaders.
             </p>
           </div>
         </Section>
