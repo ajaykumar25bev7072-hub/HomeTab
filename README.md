@@ -1,4 +1,4 @@
-# HomeTab
+﻿# HomeTab
 
 **A Material You new-tab page for Chrome, with a local file viewer.**
 
@@ -47,7 +47,7 @@ One file button in the bottom-left corner opens the file viewer. Drop a file any
 One timer button in the bottom-left pill opens a compact frosted panel with two pill tabs.
 
 - **Focus Timer.** A 25-minute Focus preset and a 5-minute Break preset. **Start**, **Pause** and **Reset** are pill buttons.
-- **Live tab title.** While the timer runs, the tab title shows the countdown, for example `24:59 • Focus`. It goes back to `New Tab` when you pause or reset.
+- **Live tab title.** While the timer runs, the tab title shows the countdown, for example `24:59 â€¢ Focus`. It goes back to `New Tab` when you pause or reset.
 - **Scratchpad.** A small textarea that saves on every keystroke under the `scratchpad` key, with **Copy** and **Clear** buttons.
 - Both tools stay on your device. The timer keeps no stored key, so a reload returns it to 25:00.
 
@@ -60,8 +60,8 @@ One timer button in the bottom-left pill opens a compact frosted panel with two 
 ### Wallpaper uploader (IndexedDB)
 
 - Drag and drop an image with `react-dropzone`, or paste a direct image URL, or pick one of the built-in gradients.
-- The upload is resized to at most 1920×1080 and converted to JPEG at quality 0.85, so the new tab stays fast.
-- The image is stored as a blob in IndexedDB (`HomeTabDB` → `wallpapers` → `current`). It is not limited by the 5 MB `localStorage` quota.
+- The upload is resized to at most 1920Ã—1080 and converted to JPEG at quality 0.85, so the new tab stays fast.
+- The image is stored as a blob in IndexedDB (`HomeTabDB` â†’ `wallpapers` â†’ `current`). It is not limited by the 5 MB `localStorage` quota.
 - Image previews use one blob URL, and HomeTab releases it on cleanup.
 
 ### Live Chrome bookmarks and Recently Closed
@@ -73,7 +73,7 @@ One timer button in the bottom-left pill opens a compact frosted panel with two 
 
 ### Quick Apps launcher
 
-- A 3×3 grid of nine everyday apps: Gmail, Drive, Calendar, YouTube, Maps, Translate, Docs, Keep and Meet.
+- A 3Ã—3 grid of nine everyday apps: Gmail, Drive, Calendar, YouTube, Maps, Translate, Docs, Keep and Meet.
 - Each tile shows the real site icon in a tonal circle that follows your accent.
 
 ### AI Tools speed dial
@@ -157,7 +157,7 @@ One timer button in the bottom-left pill opens a compact frosted panel with two 
 
 ## Installation
 
-### Option A — Local development
+### Option A â€” Local development
 
 Needs Node.js 20 or newer. Run these commands in the app folder.
 
@@ -172,7 +172,7 @@ Open <http://localhost:5173>.
 
 The dev server has no `chrome.*` API, so the live bookmarks and the Recently Closed list need the extension build below. The file viewer works in both modes.
 
-### Option B — Load as an unpacked Chrome extension
+### Option B â€” Load as an unpacked Chrome extension
 
 Run these commands in the app folder (`HomeTab/hometab`).
 
@@ -217,24 +217,24 @@ The page keeps one panel open at a time. `Escape` closes it.
 
 ```text
 hometab/
-├── AGENTS.md               # Engineering and Material You rulebook
-├── PRIVACY.md              # Chrome Web Store privacy policy
-├── CONTRIBUTING.md         # Setup, checks and review flow
-├── README.md               # This file
-├── public/
-│   ├── manifest.json       # MV3 manifest and new-tab override
-│   └── favicon.svg
-├── src/
-│   ├── components/         # Clock, SearchBar, widgets, FileViewerModal,
-│   │                       # FocusToolsPopover, ErrorBoundary
-│   ├── constants/          # Default links and background presets
-│   ├── hooks/              # useLocalStorage
-│   ├── utils/              # links, IndexedDB wallpapers, image resize
-│   ├── main.jsx            # Mounts App inside ErrorBoundary
-│   ├── App.jsx             # Page layout and settings state
-│   └── index.css           # Tailwind, MD3 tokens, .m3-glass
-├── index.html
-└── vite.config.js
+â”œâ”€â”€ AGENTS.md               # Engineering and Material You rulebook
+â”œâ”€â”€ PRIVACY.md              # Chrome Web Store privacy policy
+â”œâ”€â”€ CONTRIBUTING.md         # Setup, checks and review flow
+â”œâ”€â”€ README.md               # This file
+â”œâ”€â”€ public/
+â”‚   â”œâ”€â”€ manifest.json       # MV3 manifest and new-tab override
+â”‚   â””â”€â”€ favicon.svg
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ components/         # Clock, SearchBar, widgets, FileViewerModal,
+â”‚   â”‚                       # FocusToolsPopover, ErrorBoundary
+â”‚   â”œâ”€â”€ constants/          # Default links and background presets
+â”‚   â”œâ”€â”€ hooks/              # useLocalStorage
+â”‚   â”œâ”€â”€ utils/              # links, IndexedDB wallpapers, image resize
+â”‚   â”œâ”€â”€ main.jsx            # Mounts App inside ErrorBoundary
+â”‚   â”œâ”€â”€ App.jsx             # Page layout and settings state
+â”‚   â””â”€â”€ index.css           # Tailwind, MD3 tokens, .m3-glass
+â”œâ”€â”€ index.html
+â””â”€â”€ vite.config.js
 ```
 
 ---
@@ -268,4 +268,4 @@ with exit code `0`.
 
 ## License
 
-No license file is included yet. Add one before you publish the repository.
+Released under the [MIT License](LICENSE).
