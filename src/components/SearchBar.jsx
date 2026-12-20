@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronDown, Search, Sparkles } from 'lucide-react'
 import FaviconBadge from './FaviconBadge.jsx'
@@ -45,6 +45,7 @@ function AiToolRow({ title, url, index }) {
     <motion.a
       role="menuitem"
       href={url}
+      rel="noopener noreferrer"
       initial={{ opacity: 0, y: -6, scale: 0.9 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.9 }}
@@ -116,9 +117,13 @@ function SearchBar({ inputRef }) {
     SEARCH_ENGINES.find((engine) => engine.id === searchEngine) ?? SEARCH_ENGINES[0]
 
   // Rejected links are dropped before rendering, same rule as the speed dial.
-  const validTools = aiTools
-    .map((tool) => ({ title: tool?.title, url: sanitizeLinkUrl(tool?.url) }))
-    .filter((tool) => tool.url)
+  const validTools = useMemo(
+    () =>
+      aiTools
+        .map((tool) => ({ title: tool?.title, url: sanitizeLinkUrl(tool?.url) }))
+        .filter((tool) => tool.url),
+    [aiTools],
+  )
 
   const handleSubmit = useCallback(
     (event) => {
@@ -126,7 +131,12 @@ function SearchBar({ inputRef }) {
       const text = query.trim()
 
       if (!text) return
-      window.location.href = lookLikeUrl(text) ? toNavigateUrl(text) : toSearchUrl(searchEngine, text)
+
+      const destination = lookLikeUrl(text)
+        ? sanitizeLinkUrl(toNavigateUrl(text))
+        : toSearchUrl(searchEngine, text)
+
+      if (destination) window.location.href = destination
     },
     [query, searchEngine],
   )
@@ -175,7 +185,7 @@ function SearchBar({ inputRef }) {
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="m3-glass relative z-40 flex h-14 w-full items-center gap-2 rounded-full px-5 text-[var(--md-on-surface)] shadow-2xl transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
+        className="ui-glass relative z-40 flex h-14 w-full items-center gap-2 rounded-full px-5 transition-all duration-300 ease-out focus-within:ring-2 focus-within:ring-[var(--md-primary)]/60"
       >
         <label htmlFor="hometab-search" className="sr-only">
           Search
@@ -211,7 +221,7 @@ function SearchBar({ inputRef }) {
               setIsAiOpen(false)
               setIsEngineOpen((open) => !open)
             }}
-            className="m3-glass flex h-9 cursor-pointer items-center gap-1.5 rounded-full pl-1.5 pr-2.5 text-xs font-medium text-[var(--md-on-surface)] transition-all duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+            className="ui-glass ui-glass-interactive flex h-9 cursor-pointer items-center gap-1.5 rounded-full pl-1.5 pr-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >
             <FaviconBadge url={activeEngine.url} size="sm" />
             <span className="hidden sm:inline">{activeEngine.label}</span>
@@ -234,7 +244,7 @@ function SearchBar({ inputRef }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -10, scale: 0.94 }}
                 transition={SPRING}
-                className="m3-glass absolute right-0 top-[calc(100%+0.75rem)] z-40 w-56 origin-top-right rounded-[24px] p-2 shadow-2xl"
+                className="ui-glass absolute right-0 top-[calc(100%+0.75rem)] z-40 w-56 origin-top-right rounded-[24px] p-2"
               >
                 {SEARCH_ENGINES.map((engine, index) => (
                   <EngineRow
@@ -278,7 +288,7 @@ function SearchBar({ inputRef }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={SPRING}
-            className="m3-glass absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] p-2 shadow-2xl"
+            className="ui-glass absolute right-0 top-[calc(100%+0.5rem)] z-40 w-64 origin-top-right rounded-[28px] p-2"
           >
             {validTools.length > 0 ? (
               validTools.map((tool, index) => (
@@ -296,4 +306,4 @@ function SearchBar({ inputRef }) {
   )
 }
 
-export default SearchBar
+export default memo(SearchBar)

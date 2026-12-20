@@ -1,7 +1,16 @@
-import React, { Suspense } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Eye, EyeOff, FolderOpen, Settings, Timer } from 'lucide-react'
+import {
+  Bookmark,
+  Eye,
+  EyeOff,
+  FolderOpen,
+  LayoutGrid,
+  ListTodo,
+  Settings,
+  Timer,
+  X,
+} from 'lucide-react'
 import Background from './components/Background.jsx'
 import Clock from './components/Clock.jsx'
 import SearchBar from './components/SearchBar.jsx'
@@ -57,7 +66,8 @@ function toGlassPercent(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return DEFAULT_GLASS_PERCENT
 
-  const percent = number > 0 && number <= 1 ? number * 100 : number
+  // Slider values are whole percents, so only a value below 1 is a legacy fraction.
+  const percent = number > 0 && number < 1 ? number * 100 : number
   return Math.round(Math.min(100, Math.max(0, percent)))
 }
 
@@ -85,9 +95,10 @@ function isFileDrag(event) {
 /**
  * HomeTab — a minimal, customizable new tab page.
  *
- * Layout: Background (z-0) → Clock + SearchBar + ShortcutsGrid (centered
- * column) → gear button (top-right) → Zen toggle (bottom-left) → AIDock FAB
- * (fixed bottom-right) → settings drawer (z-50, slides in from the right).
+ * Deterministic 3-zone layout:
+ * - Top HUD: To-Do (left), Quick Apps / Bookmarks / Settings (right).
+ * - Center Hero: Clock, SearchBar and ShortcutsGrid with fixed gap-5.
+ * - Bottom HUD: File viewer, Focus tools, Zen (left), AI dock (right).
  *
  * A file dropped anywhere on the window opens the file viewer with that file.
  */
@@ -128,13 +139,15 @@ export function App() {
   // Anything but a stored `false` counts as visible, so a bad value cannot hide the widget.
   const showTodoWidget = showTodos !== false && !zenMode
 
-  // The theme and accent live on <html>, so every token in index.css (including
-  // the derived --md-primary-container) updates at once when the hex changes.
+  // The theme, accent and glass opacity live on <html>. The --surface-glass
+  // tokens in index.css resolve on :root, so --glass-opacity must be set there
+  // too; an inline value on a child would never reach those tokens.
   useEffect(() => {
     const root = document.documentElement
     root.setAttribute('data-theme', safeThemeMode)
     root.style.setProperty('--accent-primary', safeAccentColor)
-  }, [safeThemeMode, safeAccentColor])
+    root.style.setProperty('--glass-opacity', String(safeGlassPercent / 100))
+  }, [safeThemeMode, safeAccentColor, safeGlassPercent])
 
   // Global keys: "/" or Ctrl/Cmd+K focuses search, Escape closes open panels.
   // The listener only; it sets no state while it is added.
@@ -239,9 +252,63 @@ export function App() {
     setWallpaperRevision((current) => current + 1)
   }, [])
 
+  // Only one floating panel stays open at a time.
+  const openSettings = () => {
+    setIsTodoOpen(false)
+    setIsBookmarksOpen(false)
+    setIsQuickAppsOpen(false)
+    setIsFocusToolsOpen(false)
+    setIsSettingsOpen(true)
+  }
+
+  const toggleTodo = () => {
+    if (isTodoOpen) {
+      setIsTodoOpen(false)
+      return
+    }
+    setIsSettingsOpen(false)
+    setIsBookmarksOpen(false)
+    setIsQuickAppsOpen(false)
+    setIsFocusToolsOpen(false)
+    setIsTodoOpen(true)
+  }
+
+  const toggleBookmarks = () => {
+    if (isBookmarksOpen) {
+      setIsBookmarksOpen(false)
+      return
+    }
+    setIsSettingsOpen(false)
+    setIsTodoOpen(false)
+    setIsQuickAppsOpen(false)
+    setIsFocusToolsOpen(false)
+    setIsBookmarksOpen(true)
+  }
+
+  const changeQuickApps = (open) => {
+    setIsQuickAppsOpen(open)
+    if (open) {
+      setIsSettingsOpen(false)
+      setIsTodoOpen(false)
+      setIsBookmarksOpen(false)
+      setIsFocusToolsOpen(false)
+    }
+  }
+
+  const toggleFocusTools = () => {
+    setIsSettingsOpen(false)
+    setIsTodoOpen(false)
+    setIsBookmarksOpen(false)
+    setIsQuickAppsOpen(false)
+    setIsFocusToolsOpen((current) => !current)
+  }
+
+  const iconButtonClass =
+    'ui-icon-btn text-[var(--md-on-surface-variant)] hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]'
+
   return (
     <div
-      className="relative min-h-screen w-full overflow-hidden bg-[var(--md-surface)] text-[var(--md-on-surface)] font-light"
+      className="relative flex min-h-screen w-full select-none flex-col justify-between overflow-hidden bg-[var(--md-surface)] p-6 font-light text-[var(--md-on-surface)]"
       style={{
         '--accent-primary': safeAccentColor,
         '--accent-hover': `color-mix(in srgb, ${safeAccentColor} 82%, black)`,
@@ -249,8 +316,6 @@ export function App() {
         '--md-primary': isLightTheme
           ? `color-mix(in srgb, ${safeAccentColor} 72%, black)`
           : safeAccentColor,
-        // The CSS surface blends this as a fraction, so it gets percent / 100.
-        '--glass-opacity': safeGlassPercent / 100,
       }}
     >
       <Background
@@ -262,111 +327,153 @@ export function App() {
         revision={wallpaperRevision}
       />
 
-      <button
-        type="button"
-        onClick={() => {
-          setIsTodoOpen(false)
-          setIsBookmarksOpen(false)
-          setIsQuickAppsOpen(false)
-          setIsFocusToolsOpen(false)
-          setIsSettingsOpen(true)
-        }}
-        aria-label="Open settings"
-        aria-expanded={isSettingsOpen}
-        className="fixed right-6 top-6 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] shadow-2xl text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)]"
-      >
-        <Settings className="h-5 w-5" strokeWidth={1.5} />
-      </button>
-
-      <div className="fixed bottom-6 left-6 z-40 flex items-center gap-3">
-        {!zenMode && (
-          <button
-            type="button"
-            onClick={() => {
-              setIsFocusToolsOpen(false)
-              setIsFileViewerOpen(true)
-            }}
-            aria-label="Open file viewer"
-            title="File viewer"
-            className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
-          >
-            <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        )}
-        {!zenMode && (
-          <button
-            type="button"
-            onClick={() => {
-              setIsSettingsOpen(false)
-              setIsTodoOpen(false)
-              setIsBookmarksOpen(false)
-              setIsQuickAppsOpen(false)
-              setIsFocusToolsOpen((current) => !current)
-            }}
-            aria-label={isFocusToolsOpen ? 'Close focus tools' : 'Open focus tools'}
-            aria-expanded={isFocusToolsOpen}
-            title="Focus timer and scratchpad"
-            className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
-          >
-            <Timer className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setIsZenMode((current) => !current)}
-          aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
-          aria-pressed={zenMode}
-          title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
-          className="flex items-center justify-center rounded-full bg-[var(--md-primary-container)] p-3.5 text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
-        >
-          {zenMode ? (
-            <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+      {/* Top HUD */}
+      <header className="relative z-20 flex h-10 items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          {showTodoWidget && (
+            <button
+              type="button"
+              onClick={toggleTodo}
+              aria-label={isTodoOpen ? 'Close To-Do list' : 'Open To-Do list'}
+              aria-expanded={isTodoOpen}
+              className={iconButtonClass}
+            >
+              {isTodoOpen ? (
+                <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <ListTodo className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              )}
+            </button>
           )}
-        </button>
-      </div>
+        </div>
 
-      <main className="relative z-10 flex min-h-screen w-full items-center justify-center px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-          className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6"
-        >
-          <Clock format={clockFormat} style={clockStyle} showSeconds={showSeconds} />
+        <div className="flex items-center gap-2.5">
+          {!zenMode && (
+            <button
+              type="button"
+              onClick={() => changeQuickApps(!isQuickAppsOpen)}
+              aria-label={isQuickAppsOpen ? 'Close quick apps' : 'Open quick apps'}
+              aria-expanded={isQuickAppsOpen}
+              aria-haspopup="menu"
+              className={iconButtonClass}
+            >
+              <LayoutGrid className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
 
-          <AnimatePresence initial={false}>
-            {!zenMode && (
-              <motion.div
-                key="search-bar"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
-                className="w-full"
-              >
-                <SearchBar inputRef={searchInputRef} />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {showBookmarks && !zenMode && (
+            <button
+              type="button"
+              onClick={toggleBookmarks}
+              aria-label={isBookmarksOpen ? 'Close bookmarks' : 'Open bookmarks'}
+              aria-expanded={isBookmarksOpen}
+              className={iconButtonClass}
+            >
+              <Bookmark className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
 
-          <AnimatePresence initial={false}>
-            {showShortcuts && !zenMode && (
-              <motion.div
-                key="shortcuts-grid"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
-                className="w-full"
-              >
-                <ShortcutsGrid />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
+          <button
+            type="button"
+            onClick={openSettings}
+            aria-label="Open settings"
+            aria-expanded={isSettingsOpen}
+            className={iconButtonClass}
+          >
+            <Settings className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+
+      {/* Center Hero */}
+      <main className="relative z-10 mx-auto my-auto flex w-full max-w-2xl flex-col items-center justify-center gap-5">
+        <Clock format={clockFormat} style={clockStyle} showSeconds={showSeconds} />
+
+        <AnimatePresence initial={false}>
+          {!zenMode && (
+            <motion.div
+              key="search-bar"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="w-full"
+            >
+              <SearchBar inputRef={searchInputRef} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <AnimatePresence initial={false}>
+          {showShortcuts && !zenMode && (
+            <motion.div
+              key="shortcuts-grid"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+              className="w-full"
+            >
+              <ShortcutsGrid />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
+
+      {/* Bottom HUD */}
+      <footer className="relative z-20 flex h-10 items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          {!zenMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsFocusToolsOpen(false)
+                setIsFileViewerOpen(true)
+              }}
+              aria-label="Open file viewer"
+              title="File viewer"
+              className={iconButtonClass}
+            >
+              <FolderOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+
+          {!zenMode && (
+            <button
+              type="button"
+              onClick={toggleFocusTools}
+              aria-label={isFocusToolsOpen ? 'Close focus tools' : 'Open focus tools'}
+              aria-expanded={isFocusToolsOpen}
+              title="Focus timer and scratchpad"
+              className={iconButtonClass}
+            >
+              <Timer className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsZenMode((current) => !current)}
+            aria-label={zenMode ? 'Leave Zen mode' : 'Enter Zen mode'}
+            aria-pressed={zenMode}
+            title={zenMode ? 'Leave Zen mode' : 'Zen mode'}
+            className={iconButtonClass}
+          >
+            {zenMode ? (
+              <EyeOff className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Eye className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+
+        {/* Center slot: reserved. HomeTab has no music widget or media script. */}
+        <div aria-hidden="true" className="h-10" />
+
+        <div className="flex items-center justify-end">
+          {showAiDock && !zenMode && <AIDock />}
+        </div>
+      </footer>
 
       <AnimatePresence>
         {isFileDragging && (
@@ -379,7 +486,7 @@ export function App() {
             className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center p-4 sm:p-8"
             aria-hidden="true"
           >
-            <div className="m3-glass flex h-full w-full flex-col items-center justify-center gap-4 rounded-[32px] text-center text-[var(--md-on-surface)]">
+            <div className="ui-glass flex h-full w-full flex-col items-center justify-center gap-4 rounded-[32px] text-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
                 <FolderOpen className="h-8 w-8" strokeWidth={1.5} aria-hidden="true" />
               </div>
@@ -392,33 +499,15 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {showAiDock && !zenMode && <AIDock />}
-
       <TodoWidget
         visible={showTodoWidget}
         isOpen={isTodoOpen}
-        glassOpacity={safeGlassPercent}
-        onOpen={() => {
-          setIsSettingsOpen(false)
-          setIsBookmarksOpen(false)
-          setIsQuickAppsOpen(false)
-          setIsFocusToolsOpen(false)
-          setIsTodoOpen(true)
-        }}
         onClose={() => setIsTodoOpen(false)}
       />
 
       <BookmarksWidget
         visible={showBookmarks && !zenMode}
         isOpen={isBookmarksOpen}
-        glassOpacity={safeGlassPercent}
-        onOpen={() => {
-          setIsSettingsOpen(false)
-          setIsTodoOpen(false)
-          setIsQuickAppsOpen(false)
-          setIsFocusToolsOpen(false)
-          setIsBookmarksOpen(true)
-        }}
         onClose={() => setIsBookmarksOpen(false)}
       />
 
@@ -438,15 +527,7 @@ export function App() {
       <QuickAppsMenu
         visible={!zenMode}
         isOpen={isQuickAppsOpen && !zenMode}
-        onOpenChange={(open) => {
-          setIsQuickAppsOpen(open)
-          if (open) {
-            setIsSettingsOpen(false)
-            setIsTodoOpen(false)
-            setIsBookmarksOpen(false)
-            setIsFocusToolsOpen(false)
-          }
-        }}
+        onOpenChange={changeQuickApps}
       />
 
       <SettingsDrawer

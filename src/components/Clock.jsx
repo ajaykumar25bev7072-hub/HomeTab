@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { RotateCcw } from 'lucide-react'
 import AnalogClock from './AnalogClock.jsx'
@@ -36,7 +36,7 @@ function clampPosition(x, y, element) {
  * @param {'digital' | 'analog'} props.style
  * @param {boolean} [props.showSeconds] - shows the seconds pill when true
  */
-export default function Clock({ format = '24h', style = 'digital', showSeconds = false }) {
+function Clock({ format = '24h', style = 'digital', showSeconds = false }) {
   const [now, setNow] = useState(() => new Date())
   const [position, setPosition] = useLocalStorage('clockPosition', { x: 0, y: 0 })
   const dragRef = useRef(null)
@@ -67,7 +67,7 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
     }
   }, [now, is24Hour])
 
-  const startDrag = (event) => {
+  const startDrag = useCallback((event) => {
     if (event.button !== 0 || event.target.closest('button, a, input, select')) return
     event.preventDefault()
 
@@ -97,12 +97,15 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
 
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('mouseup', onMouseUp)
-  }
+  }, [position, setPosition])
 
-  const resetPosition = (event) => {
-    event.stopPropagation()
-    setPosition({ x: 0, y: 0 })
-  }
+  const resetPosition = useCallback(
+    (event) => {
+      event.stopPropagation()
+      setPosition({ x: 0, y: 0 })
+    },
+    [setPosition],
+  )
 
   const safeX = Number.isFinite(Number(position?.x)) ? Number(position.x) : 0
   const safeY = Number.isFinite(Number(position?.y)) ? Number(position.y) : 0
@@ -112,9 +115,9 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
       ref={cardRef}
       onMouseDown={startDrag}
       style={{ transform: `translate(${safeX}px, ${safeY}px)` }}
-      className="relative mt-12 cursor-grab text-center text-[var(--md-on-surface)] select-none active:cursor-grabbing"
+      className="relative cursor-grab text-center text-[var(--md-on-surface)] select-none active:cursor-grabbing"
     >
-      <div className="m3-glass relative rounded-[32px] px-9 py-6 shadow-lg">
+      <div className="ui-glass relative rounded-[32px] px-9 py-6">
         <button
           type="button"
           onMouseDown={(event) => event.stopPropagation()}
@@ -180,7 +183,7 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
             {/* Bottom: seconds pill, only when the setting is on. */}
             {showSeconds && (
               <div className="mt-4 flex justify-center">
-                <span className="rounded-full bg-[color-mix(in_srgb,var(--md-surface-container-high)_75%,transparent)] px-3 py-1 font-mono text-xs text-[var(--md-on-surface-variant)] tabular-nums backdrop-blur-md">
+                <span className="ui-glass rounded-full px-3 py-1 font-mono text-xs text-[var(--md-on-surface-variant)] tabular-nums">
                   {secondsText} sec
                 </span>
               </div>
@@ -193,3 +196,5 @@ export default function Clock({ format = '24h', style = 'digital', showSeconds =
     </div>
   )
 }
+
+export default memo(Clock)

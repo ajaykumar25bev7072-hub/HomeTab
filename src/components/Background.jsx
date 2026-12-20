@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { DEFAULT_GRADIENT, DEFAULT_SHADER, SHADER_IDS } from '../constants/background.js'
+import { DEFAULT_SHADER, SHADER_IDS } from '../constants/background.js'
 import { getWallpaper } from '../utils/wallpaperDB.js'
 
 const Aurora = lazy(() => import('./backgrounds/Aurora.jsx'))
@@ -14,18 +14,13 @@ const NeonGlyphs = lazy(() => import('./backgrounds/NeonGlyphs.jsx'))
  * 2. Direct image URL
  * 3. Selected live shader (Aurora by default)
  *
- * The shader color follows the user's accent color.
- *
- * Shader props:
- * - Aurora accepts `colorStops` (three hex colors: outer, center, outer).
- * - Galaxy accepts `color` (one accent hex) and drives its nebula and stars.
- * - NeonGlyphs accepts `color` (one accent hex) and drives its glyph sweep.
+ * The shader color follows the user's accent color. A fixed contrast scrim
+ * sits above the wallpaper so text stays readable on bright images.
  */
 export default function Background({
   image = '',
   animatedBg = DEFAULT_SHADER,
   accentColor = '#3b82f6',
-  gradient = DEFAULT_GRADIENT,
   revision = 0,
   onImageError,
   onImageLoad,
@@ -82,25 +77,15 @@ export default function Background({
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : safeShader === 'solid' ? (
-        <div
-          className="absolute inset-0 bg-cover bg-no-repeat"
-          style={{ backgroundImage: gradient }}
-        />
+        <div className="ui-wallpaper-fallback absolute inset-0" />
       ) : (
-        <Suspense
-          fallback={
-            <div
-              className="absolute inset-0 bg-cover bg-no-repeat"
-              style={{ backgroundImage: gradient }}
-            />
-          }
-        >
+        <Suspense fallback={<div className="ui-wallpaper-fallback absolute inset-0" />}>
           {safeShader === 'aurora' && <Aurora colorStops={auroraColors} />}
           {safeShader === 'galaxy' && <Galaxy color={accentColor} />}
           {safeShader === 'neon' && <NeonGlyphs color={accentColor} />}
         </Suspense>
       )}
-      <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/0 to-black/45" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.12)_0%,rgba(0,0,0,0.52)_100%)]" />
     </div>
   )
 }

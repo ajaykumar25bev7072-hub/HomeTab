@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ListTodo, Plus, Trash2, X } from 'lucide-react'
+import { Check, Plus, Trash2, X } from 'lucide-react'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
 
 function createTodoId() {
@@ -17,14 +17,11 @@ function createTodoId() {
  * @param {object} props
  * @param {boolean} [props.visible] - show the trigger button at all
  * @param {boolean} [props.isOpen]
- * @param {() => void} [props.onOpen]
  * @param {() => void} [props.onClose]
- * @param {number} [props.glassOpacity] - 0 to 100 percent; 0 is clear, 100 is solid white
  */
 export default function TodoWidget({
   visible = false,
   isOpen = false,
-  onOpen,
   onClose,
 }) {
   const [todos, setTodos] = useLocalStorage('todos', [])
@@ -63,19 +60,8 @@ export default function TodoWidget({
   if (!visible) return null
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={isOpen ? onClose : onOpen}
-        aria-label={isOpen ? 'Close To-Do list' : 'Open To-Do list'}
-        aria-expanded={isOpen}
-        className="fixed left-6 top-6 z-30 flex h-12 w-12 items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] text-[var(--md-on-surface-variant)] shadow-2xl backdrop-blur-md transition-colors duration-200 hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-      >
-        {isOpen ? <X className="h-5 w-5" /> : <ListTodo className="h-5 w-5" />}
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
+    <AnimatePresence>
+      {isOpen && (
           <motion.aside
             role="dialog"
             aria-label="To-Do list"
@@ -83,7 +69,7 @@ export default function TodoWidget({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: -8 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-            className="m3-glass fixed left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
+            className="ui-glass fixed left-6 top-20 z-40 flex h-[450px] w-[350px] max-w-[calc(100vw-2rem)] flex-col rounded-[28px] p-5"
           >
             <header className="mb-4 flex items-start justify-between gap-3">
               <div>
@@ -194,8 +180,7 @@ export default function TodoWidget({
               </button>
             </footer>
           </motion.aside>
-        )}
-      </AnimatePresence>
-    </>
+      )}
+    </AnimatePresence>
   )
 }

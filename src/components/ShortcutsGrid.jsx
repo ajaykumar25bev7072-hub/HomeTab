@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import LinkCard from './LinkCard.jsx'
 import { useLocalStorage } from '../hooks/useLocalStorage.js'
@@ -9,10 +10,22 @@ import { sanitizeLinkUrl } from '../utils/links.js'
  * The list persists under `shortcuts`. Shortcuts are added, edited and removed
  * in Settings → Shortcuts, so the homescreen has no "+ Add" tile.
  */
-export default function ShortcutsGrid() {
+function ShortcutsGrid() {
   const [storedShortcuts] = useLocalStorage('shortcuts', DEFAULT_SHORTCUTS)
 
   const shortcuts = Array.isArray(storedShortcuts) ? storedShortcuts : DEFAULT_SHORTCUTS
+
+  // Parent-side sanitizing: rejected links are skipped, not rendered.
+  const safeShortcuts = useMemo(
+    () =>
+      shortcuts
+        .map((shortcut, index) => {
+          const url = sanitizeLinkUrl(shortcut?.url)
+          return url ? { key: `${url}-${index}`, title: shortcut.title, url } : null
+        })
+        .filter(Boolean),
+    [shortcuts],
+  )
 
   return (
     <motion.nav
@@ -22,19 +35,11 @@ export default function ShortcutsGrid() {
       transition={{ duration: 0.25, ease: 'easeOut' }}
       className="mx-auto mt-0 flex w-full max-w-2xl flex-wrap items-start justify-center gap-x-4 gap-y-5 sm:gap-x-6"
     >
-      {shortcuts.map((shortcut, index) => {
-        // Parent-side sanitizing: rejected links are skipped, not rendered.
-        const safeUrl = sanitizeLinkUrl(shortcut?.url)
-        if (!safeUrl) return null
-
-        return (
-          <LinkCard
-            key={`${safeUrl}-${index}`}
-            title={shortcut.title}
-            url={safeUrl}
-          />
-        )
-      })}
+      {safeShortcuts.map((shortcut) => (
+        <LinkCard key={shortcut.key} title={shortcut.title} url={shortcut.url} />
+      ))}
     </motion.nav>
   )
 }
+
+export default memo(ShortcutsGrid)

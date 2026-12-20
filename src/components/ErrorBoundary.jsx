@@ -1,7 +1,7 @@
 import { Component } from 'react'
 import { RotateCcw, TriangleAlert } from 'lucide-react'
 
-/** Every setting HomeTab keeps in `localStorage`, plus the new scratchpad. */
+/** Every setting HomeTab keeps in `localStorage`. */
 const SETTING_KEYS = [
   'shortcuts',
   'aiTools',
@@ -26,8 +26,8 @@ const SETTING_KEYS = [
   'scratchpad',
 ]
 
-/** Removes every stored setting. A blocked storage must not throw here. */
-function resetStoredSettings() {
+/** Clears stored settings. Blocked storage must not throw here. */
+function resetUiSettings() {
   try {
     SETTING_KEYS.forEach((key) => window.localStorage.removeItem(key))
   } catch {
@@ -38,15 +38,13 @@ function resetStoredSettings() {
 /**
  * ErrorBoundary — the last line of defense for the page.
  *
- * A crash inside the React tree shows a Material You panel instead of a blank
- * page. The user can reload, or wipe the stored settings that may have caused
- * the crash. The panel reads only the `--md-*` tokens from `index.css`.
+ * A crash inside the React tree shows a `.ui-glass` recovery card instead of
+ * a blank page. "Reset UI & Reload" clears the stored UI settings and reloads.
  */
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
     this.state = { hasError: false, message: '' }
-    this.handleReload = this.handleReload.bind(this)
     this.handleReset = this.handleReset.bind(this)
   }
 
@@ -62,12 +60,8 @@ export default class ErrorBoundary extends Component {
     console.error('HomeTab crashed:', error, errorInfo)
   }
 
-  handleReload() {
-    window.location.reload()
-  }
-
   handleReset() {
-    resetStoredSettings()
+    resetUiSettings()
     window.location.reload()
   }
 
@@ -75,12 +69,12 @@ export default class ErrorBoundary extends Component {
     if (!this.state.hasError) return this.props.children
 
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[var(--md-surface)] px-6 text-[var(--md-on-surface)] font-light">
+      <div className="flex min-h-screen w-full items-center justify-center bg-[var(--md-surface)] p-6 font-light text-[var(--md-on-surface)]">
         <section
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="hometab-crash-title"
-          className="w-full max-w-md rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[var(--md-surface-container)] p-6 text-[var(--md-on-surface)] shadow-2xl sm:p-8"
+          className="ui-glass w-full max-w-md rounded-[28px] p-6 sm:p-8"
         >
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
             <TriangleAlert className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
@@ -98,26 +92,17 @@ export default class ErrorBoundary extends Component {
             {this.state.message || 'Unknown error'}
           </p>
 
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={this.handleReload}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--md-primary-container)] px-5 py-3 text-sm font-medium text-[var(--md-on-primary-container)] transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-            >
-              <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              Reload Dashboard
-            </button>
-            <button
-              type="button"
-              onClick={this.handleReset}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] px-5 py-3 text-sm font-medium text-[var(--md-on-surface)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-            >
-              Reset Corrupted Settings
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={this.handleReset}
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--md-primary-container)] px-5 py-3 text-sm font-medium text-[var(--md-on-primary-container)] transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+          >
+            <RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            Reset UI &amp; Reload
+          </button>
 
           <p className="mt-4 text-xs font-normal text-[var(--md-on-surface-variant)]">
-            Reset removes your saved settings and reloads the page. Your wallpaper and your
+            Reset removes your saved UI settings and reloads the page. Your wallpaper and your
             Chrome bookmarks are not touched.
           </p>
         </section>

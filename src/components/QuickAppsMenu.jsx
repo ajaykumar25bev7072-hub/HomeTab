@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { LayoutGrid } from 'lucide-react'
 import FaviconBadge from './FaviconBadge.jsx'
 
 /** Same spring as the other Material You popovers. */
@@ -22,7 +21,7 @@ const QUICK_APPS = [
 /**
  * Quick Apps launcher, in the top-right header next to Bookmarks and Settings.
  *
- * The button opens a frosted Material You popover with a 3×3 grid of apps.
+ * The header trigger in App opens a glass popover with a 3×3 grid of apps.
  * Each app shows its real favicon inside a tonal circle that follows the
  * user's accent hex. A tile navigates in the current tab.
  *
@@ -48,17 +47,6 @@ export default function QuickAppsMenu({ visible = true, isOpen = false, onOpenCh
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => onOpenChange?.(!isOpen)}
-        aria-label={isOpen ? 'Close quick apps' : 'Open quick apps'}
-        aria-expanded={isOpen}
-        aria-haspopup="menu"
-        className="m3-glass fixed right-[8.5rem] top-6 z-30 flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--md-on-surface-variant)] shadow-2xl transition-colors duration-200 hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-      >
-        <LayoutGrid className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
-      </button>
-
       {/* Invisible click-away catcher, below the popover. */}
       <AnimatePresence>
         {isOpen && (
@@ -85,7 +73,7 @@ export default function QuickAppsMenu({ visible = true, isOpen = false, onOpenCh
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.95 }}
             transition={SPRING}
-            className="m3-glass fixed right-[8.5rem] top-20 z-40 w-[19rem] origin-top-right rounded-[28px] p-3 text-[var(--md-on-surface)] shadow-2xl"
+            className="ui-glass fixed right-6 top-20 z-40 w-[19rem] origin-top-right rounded-[28px] p-3"
           >
             <p className="mb-2 px-1 text-xs font-medium uppercase tracking-wider text-[var(--md-on-surface-variant)]">
               Quick apps
@@ -97,6 +85,7 @@ export default function QuickAppsMenu({ visible = true, isOpen = false, onOpenCh
                   key={title}
                   role="menuitem"
                   href={url}
+                  rel="noopener noreferrer"
                   aria-label={title}
                   initial={{ opacity: 0, y: -6, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}

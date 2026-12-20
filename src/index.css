@@ -4,23 +4,23 @@
 /* 2. Tailwind Core */
 @import "tailwindcss";
 
-/* 3. Theme tokens — dark is the default. */
+/* 3. Design tokens — dark is the default. */
 :root {
   color-scheme: dark;
 
   --accent-primary: #3b82f6;
   --accent-hover: #4f46e5;
   --glass-opacity: 0.1;
-  /* Keep surfaces dark enough for white text contrast over bright wallpapers. */
-  --glass-bg: rgba(3, 7, 18, calc(0.98 - var(--glass-opacity) * 0.25));
 
-  /* Material 3 shape tokens */
-  --md-sys-shape-corner-small: 8px;
-  --md-sys-shape-corner-medium: 12px;
-  --md-sys-shape-corner-large: 16px;
-  --md-sys-shape-corner-extra-large: 28px;
+  /* Glass surfaces */
+  --surface-glass: rgba(15, 18, 24, clamp(0, var(--glass-opacity), 1));
+  --surface-glass-hover: rgba(28, 33, 44, clamp(0, calc(var(--glass-opacity) + 0.12), 1));
+  --border-glass: rgba(255, 255, 255, 0.14);
+  --border-glass-strong: rgba(255, 255, 255, 0.25);
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
 
-  /* Material 3 colour tokens */
+  /* Material colour tokens kept for existing widgets */
   --md-surface: #111411;
   --md-surface-container: #1d211d;
   --md-surface-container-high: #282c28;
@@ -29,19 +29,19 @@
 
   --md-primary: var(--accent-primary);
   --md-on-primary: #ffffff;
-  /* Container tones derive from the picked accent, never a fixed green. */
   --md-primary-container: color-mix(in srgb, var(--accent-primary) 32%, var(--md-surface-container));
   --md-on-primary-container: color-mix(in srgb, var(--accent-primary) 22%, #ffffff);
-  --md-outline-variant: #3c433c;
-
-  --glass-rgb: 255, 255, 255;
-
-  --text-primary: #f2f4f0;
-  --text-secondary: #c1c9be;
 }
 
 [data-theme="light"] {
   color-scheme: light;
+
+  --surface-glass: rgba(255, 255, 255, clamp(0, calc(var(--glass-opacity) + 0.16), 1));
+  --surface-glass-hover: rgba(255, 255, 255, clamp(0, calc(var(--glass-opacity) + 0.26), 1));
+  --border-glass: rgba(15, 23, 42, 0.12);
+  --border-glass-strong: rgba(15, 23, 42, 0.22);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
 
   --md-surface: #fdf8f4;
   --md-surface-container: #f3ece7;
@@ -49,17 +49,10 @@
   --md-on-surface: #1d1b1a;
   --md-on-surface-variant: #4e4642;
 
-  /* Darken the picked accent so it stays readable on a light surface. */
   --md-primary: color-mix(in srgb, var(--accent-primary) 72%, black);
   --md-on-primary: #ffffff;
   --md-primary-container: color-mix(in srgb, var(--accent-primary) 20%, #ffffff);
   --md-on-primary-container: color-mix(in srgb, var(--accent-primary) 55%, #000000);
-  --md-outline-variant: #c9c0ba;
-
-  --glass-rgb: 255, 255, 255;
-
-  --text-primary: #1d1b1a;
-  --text-secondary: #4e4642;
 }
 
 /* 4. Global Base Styles */
@@ -85,17 +78,12 @@ html, body, #root {
 }
 
 body {
-  /* Material Typography */
   font-family: 'Google Sans Flex', ui-sans-serif, system-ui, -apple-system, sans-serif;
-
-  /* Performance & Feel */
   background-color: var(--md-surface);
   color: var(--text-primary);
   transition: background 0.3s, color 0.3s;
-  overflow: hidden; /* Prevent scrollbars on New Tab page */
+  overflow: hidden;
   scroll-behavior: smooth;
-
-  /* Rendering Optimization */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -111,89 +99,85 @@ a:active {
   transform: scale(0.97);
 }
 
-/*
- * Light mode keeps the glass white, so the white text of the widgets must flip
- * to the dark on-surface tokens. Only the centred column is remapped: the
- * settings drawer stays on its own dark panel in both themes.
- */
-[data-theme="light"] main .text-white {
+/* 5. Design System Primitives (single source of truth) */
+.ui-glass {
+  background: var(--surface-glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
   color: var(--text-primary);
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-[data-theme="light"] main .text-white\/80,
-[data-theme="light"] main .text-white\/70,
-[data-theme="light"] main .text-white\/60 {
-  color: var(--text-secondary);
+.ui-glass-interactive:hover {
+  background: var(--surface-glass-hover);
+  border-color: var(--border-glass-strong);
 }
 
-/* 5. Custom Utilities (Soft-Material Design System) */
-@layer utilities {
-  /* The core "Floating Island" card style */
-  .material-card {
-    @apply backdrop-blur-md border border-white/20 shadow-2xl;
-    border-radius: var(--md-sys-shape-corner-extra-large);
-    background-color: var(--glass-bg);
-  }
-
-  /* Accent color helper for active states */
-  .active-accent {
-    color: var(--accent-primary);
-    border-color: var(--accent-primary);
-  }
-
-  /* Subtle hover lift for interactive elements */
-  .hover-lift {
-    @apply transition-transform duration-200 ease-out hover:-translate-y-1;
-  }
+.ui-icon-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-glass);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-/*
- * 6. Theme-aware obsidian glass surface.
- *
- * The transparency slider (--glass-opacity) is a fraction from 0 to 1.
- * A readability floor keeps text crisp over bright live shaders:
- * 0.45 in dark mode and 0.72 in light mode. The slider moves the surface
- * from that floor up to 0.96.
- *
- * Dark mode uses a deep obsidian base (#090d16). The border is a crisp 1.5px
- * accent-tinted rim, and a top-edge inner sheen plus a deep drop shadow make
- * the card look like thick, cut glass. Both rules live outside @layer, so no
- * utility class can override them.
- */
-.m3-glass {
-  background-color: color-mix(
-    in srgb,
-    #090d16 calc(clamp(0.45, var(--glass-opacity), 0.96) * 100%),
-    transparent
-  );
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1.5px solid color-mix(
-    in srgb,
-    var(--md-primary) 38%,
-    rgba(255, 255, 255, 0.16)
-  );
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
-    inset 0 18px 28px -20px rgba(255, 255, 255, 0.12),
-    0 18px 40px -8px rgba(0, 0, 0, 0.5);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3);
+.ui-icon-btn:hover {
+  background: var(--surface-glass-hover);
+  border-color: var(--border-glass-strong);
 }
 
-[data-theme="light"] .m3-glass {
-  background-color: color-mix(
-    in srgb,
-    var(--md-surface-container) calc(clamp(0.72, var(--glass-opacity), 0.96) * 100%),
-    transparent
-  );
-  border-color: color-mix(
-    in srgb,
-    var(--md-primary) 38%,
-    rgba(255, 255, 255, 0.55)
-  );
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.55),
-    0 16px 36px -6px rgba(0, 0, 0, 0.24);
-  /* Dark text on a light card needs no shadow. */
-  text-shadow: none;
+/* Modal and drawer scrim. Deliberately not a glass surface. */
+.ui-backdrop {
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* Wallpaper fallback and Settings previews (no inline styles). */
+.ui-wallpaper-fallback {
+  background-image: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.ui-shader-preview {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.ui-shader-preview-aurora {
+  background-image:
+    radial-gradient(120% 80% at 20% 20%, #38bdf8 0%, transparent 55%),
+    radial-gradient(120% 90% at 80% 30%, #3b82f6 0%, transparent 60%),
+    linear-gradient(160deg, #0b1220 0%, #0f172a 100%);
+}
+
+.ui-shader-preview-galaxy {
+  background-image:
+    radial-gradient(circle at 35% 40%, #a78bfa 0%, transparent 45%),
+    radial-gradient(circle at 75% 65%, #3b82f6 0%, transparent 55%),
+    linear-gradient(160deg, #05060f 0%, #0b1026 100%);
+}
+
+.ui-shader-preview-neon {
+  background-image:
+    radial-gradient(circle at 30% 30%, #22d3ee 0%, transparent 40%),
+    radial-gradient(circle at 70% 70%, #ec4899 0%, transparent 45%),
+    linear-gradient(160deg, #07070f 0%, #101020 100%);
+}
+
+.ui-shader-preview-solid {
+  background-image: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
 }

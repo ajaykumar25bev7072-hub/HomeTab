@@ -27,6 +27,7 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
     return (
       <a
         href={safeUrl}
+        rel="noopener noreferrer"
         aria-label={trimmedTitle}
         title={trimmedTitle}
         className="group flex items-center justify-center rounded-full shadow-lg transition-transform duration-200 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
@@ -40,6 +41,7 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
     return (
       <a
         href={safeUrl}
+        rel="noopener noreferrer"
         aria-label={trimmedTitle}
         className="group relative flex w-16 flex-col items-center gap-2 rounded-[24px] p-2 text-[var(--md-on-surface)] transition-all duration-300 ease-out hover:-translate-y-1 active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
       >
@@ -59,6 +61,7 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
   return (
     <a
       href={safeUrl}
+      rel="noopener noreferrer"
       aria-label={trimmedTitle}
       title={trimmedTitle}
       className="group flex w-20 flex-col items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)]/60"
@@ -69,7 +72,7 @@ export default function LinkCard({ title, url, variant = 'grid' }) {
         className="shadow-sm transition-transform duration-200 group-hover:scale-105"
       />
 
-      <span className="m3-glass max-w-full truncate rounded-full px-2.5 py-0.5 text-center text-xs font-normal text-[var(--md-on-surface)]">
+      <span className="ui-glass max-w-full truncate rounded-full px-2.5 py-0.5 text-center text-xs font-normal">
         {trimmedTitle}
       </span>
     </a>

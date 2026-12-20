@@ -68,6 +68,7 @@ function BookmarkRow({ title, url, onRemove }) {
 
       <a
         href={url}
+        rel="noopener noreferrer"
         title={url}
         className="min-w-0 flex-1 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-primary)]"
       >
@@ -127,14 +128,11 @@ function PanelTab({ active, icon: Icon, label, onClick }) {
  * @param {object} props
  * @param {boolean} [props.visible] - show the trigger button at all
  * @param {boolean} [props.isOpen]
- * @param {() => void} [props.onOpen]
  * @param {() => void} [props.onClose]
- * @param {number} [props.glassOpacity] - 0 to 100 percent; 0 is clear, 100 is solid white
  */
 export default function BookmarksWidget({
   visible = true,
   isOpen = false,
-  onOpen,
   onClose,
 }) {
   const [bookmarks, setBookmarks] = useLocalStorage('bookmarks', [])
@@ -253,16 +251,6 @@ export default function BookmarksWidget({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={isOpen ? onClose : onOpen}
-        aria-label={isOpen ? 'Close bookmarks' : 'Open bookmarks'}
-        aria-expanded={isOpen}
-        className="fixed right-20 top-6 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_85%,transparent)] text-[var(--md-on-surface-variant)] shadow-2xl transition-colors duration-200 hover:bg-[var(--md-surface-container-high)] hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
-      >
-        <Bookmark className="h-5 w-5" strokeWidth={1.5} />
-      </button>
-
       <AnimatePresence>
         {isOpen && (
           <motion.aside
@@ -272,7 +260,7 @@ export default function BookmarksWidget({
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, x: 24, y: -8 }}
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-            className="m3-glass fixed right-6 top-20 z-40 flex max-h-[70vh] w-[350px] max-w-[calc(100vw-3rem)] flex-col rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
+            className="ui-glass fixed right-6 top-20 z-40 flex max-h-[70vh] w-[350px] max-w-[calc(100vw-3rem)] flex-col rounded-[28px] p-5"
           >
             <header className="mb-3 flex items-start justify-between gap-3">
               <div>

@@ -12,12 +12,11 @@ const MAX_TOOLS = 5
 const SPRING = { type: 'spring', stiffness: 300, damping: 20 }
 
 /**
- * Material You speed dial FAB, fixed at the bottom-right corner.
+ * AI speed dial, rendered in the bottom-right HUD zone.
  *
- * A single circular button with a Sparkles icon opens a vertical stack of
- * smaller circles above it. Each circle is one AI tool and opens in a new tab.
- * The tool list persists under the `aiTools` storage key and is edited in
- * Settings → AI Tools.
+ * A circular `.ui-icon-btn` opens a vertical stack of favicon circles above
+ * it. Each circle is one AI tool and opens in the current tab. The tool list
+ * persists under the `aiTools` storage key and is edited in Settings → AI Tools.
  */
 export default function AIDock() {
   const [storedAiTools] = useLocalStorage('aiTools', DEFAULT_AI_TOOLS)
@@ -63,8 +62,8 @@ export default function AIDock() {
         )}
       </AnimatePresence>
 
-      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-center gap-3">
-        <div className="flex flex-col-reverse items-center gap-3">
+      <div className="relative flex items-center justify-center">
+        <div className="pointer-events-none absolute bottom-full right-0 mb-3 flex flex-col-reverse items-center gap-3">
           <AnimatePresence>
             {isOpen &&
               validTools.map((tool, index) => (
@@ -74,7 +73,7 @@ export default function AIDock() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 12, scale: 0.7 }}
                   transition={{ ...SPRING, delay: isOpen ? index * 0.05 : 0 }}
-                  className="flex items-center justify-center"
+                  className="pointer-events-auto flex items-center justify-center"
                 >
                   <LinkCard title={tool.title} url={tool.url} variant="fab" />
                 </motion.div>
@@ -89,14 +88,14 @@ export default function AIDock() {
           aria-expanded={isOpen}
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.97 }}
-          className="flex h-14 w-14 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--md-on-primary-container)_15%,transparent)] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] shadow-lg transition-colors duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]/50"
+          className="ui-icon-btn text-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
         >
           <motion.span
             animate={{ rotate: isOpen ? 45 : 0 }}
             transition={SPRING}
             className="flex items-center justify-center"
           >
-            <Sparkles className="h-6 w-6" strokeWidth={1.5} aria-hidden="true" />
+            <Sparkles className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </motion.span>
         </motion.button>
       </div>

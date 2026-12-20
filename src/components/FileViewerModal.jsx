@@ -547,14 +547,14 @@ export default function FileViewerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-6"
+      className="ui-backdrop fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-6"
       onMouseDown={handleBackdropMouseDown}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-label={file ? `File viewer: ${file.name}` : 'File viewer'}
-        className="m3-glass flex h-[84vh] max-h-[900px] w-[92vw] max-w-5xl flex-col overflow-hidden rounded-[28px] text-[var(--md-on-surface)] shadow-2xl"
+        className="ui-glass flex h-[84vh] max-h-[900px] w-[92vw] max-w-5xl flex-col overflow-hidden rounded-[28px]"
       >
         <header className="flex shrink-0 items-center gap-3 border-b border-[color-mix(in_srgb,var(--md-on-surface)_10%,transparent)] px-5 py-4 sm:px-6">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)]">
@@ -627,7 +627,7 @@ export default function FileViewerModal({
               <label htmlFor="file-viewer-url" className="sr-only">
                 Direct PDF, image or Office document URL
               </label>
-              <div className="m3-glass flex h-12 w-full flex-1 items-center gap-2 rounded-full px-4">
+              <div className="ui-glass flex h-12 w-full flex-1 items-center gap-2 rounded-full px-4">
                 <Link2
                   className="h-4 w-4 shrink-0 text-[var(--md-on-surface-variant)]"
                   strokeWidth={1.75}
@@ -706,7 +706,7 @@ export default function FileViewerModal({
               />
             )}
             {preview.kind === 'media' && objectUrl && (
-              <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-2xl bg-black/10 p-3">
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-2xl bg-[color-mix(in_srgb,var(--md-on-surface)_8%,transparent)] p-3">
                 {preview.mediaType === 'image' && (
                   <img
                     src={objectUrl}

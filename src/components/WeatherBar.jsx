@@ -23,10 +23,10 @@ const DEFAULT_PLACE = { name: 'Hyderabad', latitude: 17.385, longitude: 78.4867 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast'
 
 const PILL =
-  'm3-glass mx-auto mt-5 flex min-h-9 w-fit items-center justify-center gap-2 rounded-full px-4 py-2 text-sm text-[var(--md-on-surface-variant)]'
+  'ui-glass mx-auto mt-5 flex min-h-9 w-fit items-center justify-center gap-2 rounded-full px-4 py-2 text-sm text-[var(--md-on-surface-variant)]'
 
 const PILL_BUTTON =
-  'm3-glass mx-auto mt-5 flex min-h-9 w-fit items-center justify-center gap-2 rounded-full px-4 py-2 text-sm text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]'
+  'ui-glass ui-glass-interactive mx-auto mt-5 flex min-h-9 w-fit items-center justify-center gap-2 rounded-full px-4 py-2 text-sm text-[var(--md-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]'
 
 /** Maps an Open-Meteo weather code to a label and an icon. */
 function getWeatherDetails(code) {

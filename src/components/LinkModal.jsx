@@ -140,7 +140,7 @@ export default function LinkModal({
             transition={{ duration: 0.2 }}
             onClick={onCancel}
             aria-hidden="true"
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+            className="ui-backdrop absolute inset-0"
           />
 
           <motion.div
@@ -152,8 +152,7 @@ export default function LinkModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 8 }}
             transition={SPRING}
-            style={{ backgroundColor: 'color-mix(in srgb, var(--md-surface-container) 95%, transparent)' }}
-            className="relative w-full max-w-sm rounded-[28px] border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)] p-6 text-[var(--md-on-surface)] shadow-2xl backdrop-blur-xl"
+            className="ui-glass relative w-full max-w-sm rounded-[28px] p-6"
           >
             <button
               type="button"

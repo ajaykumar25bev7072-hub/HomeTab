@@ -84,7 +84,7 @@ function Section({ icon: Icon, title, description, children }) {
         </h2>
       </div>
 
-      <div className="m3-glass space-y-3 rounded-[24px] p-4">{children}</div>
+      <div className="ui-glass space-y-3 rounded-[24px] p-4">{children}</div>
 
       {description && (
         <p className="mt-2 px-1 text-[11px] font-normal leading-relaxed text-[var(--md-on-surface-variant)]">
@@ -513,7 +513,7 @@ export default function SettingsDrawer({
           onClose?.()
           onOpenChange?.(false)
         }}
-        className={`fixed inset-0 z-40 bg-black/40 ${isOpen ? '' : 'pointer-events-none'}`}
+        className={`ui-backdrop fixed inset-0 z-40 ${isOpen ? '' : 'pointer-events-none'}`}
       />
 
       <motion.aside
@@ -522,9 +522,9 @@ export default function SettingsDrawer({
         transition={{ type: 'tween', ease: [0.16, 1, 0.3, 1], duration: 0.4 }}
         aria-hidden={!isOpen}
         aria-label="Settings"
-        className="fixed right-0 top-0 z-50 flex h-full w-80 max-w-[92vw] flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--md-primary)_28%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_96%,transparent)] font-light text-[var(--md-on-surface)] backdrop-blur-xl"
+        className="ui-glass fixed right-0 top-0 z-50 flex h-full w-80 max-w-[92vw] flex-col overflow-hidden font-light"
       >
-        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-[color-mix(in_srgb,var(--md-primary)_18%,transparent)] bg-[color-mix(in_srgb,var(--md-surface-container)_82%,transparent)] px-5 py-4 backdrop-blur-xl">
+        <header className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-3 border-b border-[color-mix(in_srgb,var(--md-primary)_18%,transparent)] px-5 py-4">
           <div className="min-w-0">
             <h1 className="text-lg font-medium tracking-tight text-[var(--md-on-surface)]">Settings</h1>
             <p className="mt-0.5 text-[11px] font-normal text-[var(--md-on-surface-variant)]">
@@ -538,7 +538,7 @@ export default function SettingsDrawer({
               onOpenChange?.(false)
             }}
             aria-label="Close settings"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--md-primary)_22%,transparent)] text-[var(--md-on-surface-variant)] transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--md-primary)_12%,transparent)] hover:text-[var(--md-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
+            className="ui-icon-btn shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -658,8 +658,7 @@ export default function SettingsDrawer({
                   }`}
                 >
                   <span
-                    className="h-12 w-full rounded-lg border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
-                    style={{ backgroundImage: option.preview }}
+                    className={`ui-shader-preview ui-shader-preview-${option.id} h-12 w-full rounded-lg border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]`}
                   />
                   <span className="text-[10px] font-normal text-[var(--md-on-surface-variant)]">
                     {option.label}
@@ -686,8 +685,7 @@ export default function SettingsDrawer({
             <span>Solid / None</span>
             <span
               aria-hidden="true"
-              className="h-4 w-10 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
-              style={{ backgroundImage: SHADER_OPTIONS[3]?.preview }}
+              className="ui-shader-preview ui-shader-preview-solid h-4 w-10 rounded-full border border-[color-mix(in_srgb,var(--md-on-surface)_12%,transparent)]"
             />
           </button>
 
@@ -894,7 +892,11 @@ export default function SettingsDrawer({
               max="100"
               step="1"
               value={safeGlassPercent}
-              onChange={(event) => onGlassOpacityChange?.(Number(event.target.value))}
+              onChange={(event) =>
+                onGlassOpacityChange?.(
+                  Math.min(100, Math.max(0, Number(event.target.value) || 0)),
+                )
+              }
               className="h-2 w-full cursor-pointer appearance-none rounded-full bg-[var(--md-surface-container-high)] accent-[var(--md-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--md-primary)]"
             />
             <p className="mt-2 text-xs font-normal text-[var(--md-on-surface-variant)]">

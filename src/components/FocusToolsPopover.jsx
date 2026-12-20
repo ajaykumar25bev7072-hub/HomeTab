@@ -137,7 +137,7 @@ export default function FocusToolsPopover({ isOpen = false, onOpenChange }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.96 }}
           transition={SPRING}
-          className="m3-glass fixed bottom-24 left-6 z-40 w-80 max-w-[calc(100vw-3rem)] origin-bottom-left rounded-[28px] p-5 text-[var(--md-on-surface)] shadow-2xl"
+          className="ui-glass fixed bottom-24 left-6 z-40 w-80 max-w-[calc(100vw-3rem)] origin-bottom-left rounded-[28px] p-5"
         >
           <div
             role="tablist"

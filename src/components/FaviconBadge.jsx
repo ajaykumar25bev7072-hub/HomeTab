@@ -5,11 +5,10 @@ import { getHostname } from '../utils/links.js'
 /**
  * Circular Material You badge that holds a real site favicon.
  *
- * The circle is painted with `--md-primary-container`, which itself is mixed
- * from the user's `--accent-primary` hex. The circle therefore follows every
- * accent change, and no icon is ever drawn on a black square.
- *
- * If the favicon cannot load, a Lucide Globe takes its place.
+ * This is the single favicon renderer for every widget. The domain comes from
+ * `getHostname` in `src/utils/links.js`. If a favicon cannot load, a Lucide
+ * Globe takes its place. The circle is painted with `--md-primary-container`,
+ * so it follows every accent change.
  */
 
 /** Badge and icon sizes for the three places a tile is used. */
@@ -29,11 +28,12 @@ const TONAL_CIRCLE =
  * @param {string} [props.className] - extra classes for the circle
  */
 export default function FaviconBadge({ url, size = 'md', className = '' }) {
-  const [hasFailed, setHasFailed] = useState(false)
+  // Store the failed host, not a boolean, so a new URL gets a fresh attempt.
+  const [failedHost, setFailedHost] = useState('')
 
   const host = getHostname(url)
   const dimensions = SIZES[size] ?? SIZES.md
-  const showFavicon = host !== '' && !hasFailed
+  const showFavicon = host !== '' && failedHost !== host
 
   return (
     <span
@@ -50,7 +50,7 @@ export default function FaviconBadge({ url, size = 'md', className = '' }) {
           decoding="async"
           draggable={false}
           referrerPolicy="no-referrer"
-          onError={() => setHasFailed(true)}
+          onError={() => setFailedHost(host)}
           className={`${dimensions.icon} rounded-full object-contain`}
         />
       ) : (
